@@ -13,19 +13,23 @@ from layout import build, planes
 from survey import friendly_error, measure, number, require, unit, vec
 
 
-def path_csv(file):
+def read_flight(file):
+    synthetic = False
+    samples = []
     with file.open(encoding="utf-8-sig", newline="") as stream:
-        path = np.array(
-            [
-                [float(row[k]) for k in ("t", "x", "y", "z")]
-                for row in csv.DictReader(stream)
-            ]
-        )
+        for row in csv.DictReader(stream):
+            synthetic |= row.get("source") == "synthetic"
+            samples.append([float(row[k]) for k in ("t", "x", "y", "z")])
+    path = np.array(samples)
     require(
         len(path) >= 2 and np.isfinite(path).all() and (np.diff(path[:, 0]) > 0).all(),
         "need at least two finite t,x,y,z rows with increasing seconds",
     )
-    return path
+    return path, synthetic
+
+
+def path_csv(file):
+    return read_flight(file)[0]
 
 
 def audit(faces, boxes, path, expected, radius, max_gap):
@@ -161,6 +165,24 @@ def generate(data, path=None):
             number(data.get("radius_m", 0.15)),
             number(data.get("max_gap_s", 0.25)),
         )
+    # Clip-specific expectations may describe only part of a lap. Only time
+    # complete circuits in the design order, after a clean screening.
+    report["laps"] = []
+    if report["status"] == "pass":
+        events = report["events"]
+        loop = names[entry:]
+        for i, event in enumerate(events):
+            if event["id"] != loop[0] or i + len(loop) >= len(events):
+                continue
+            if expected[i : i + len(loop) + 1] == loop + loop[:1]:
+                end = events[i + len(loop)]["t"]
+                report["laps"].append(
+                    {
+                        "start_s": event["t"],
+                        "end_s": end,
+                        "time_s": round(end - event["t"], 6),
+                    }
+                )
     scene = dict(
         faces=faces,
         boxes=boxes,
@@ -266,6 +288,23 @@ def draft_course(data, default_opening=None):
     return project, "\n".join(notes)
 
 
+def preview_files(track, scene):
+    html = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
+    return {
+        "layout.json": encode(track),
+        "report.json": encode(scene["report"]),
+        "index.html": html.replace("/*SCENE*/", encode(scene).replace("<", r"\u003c")),
+    }
+
+
+def write_output(out, files, status):
+    out.mkdir(parents=True, exist_ok=False)
+    for name, content in files.items():
+        (out / name).write_text(content + "\n", encoding="utf-8")
+    print(status, out)
+    return 2 if status == "review" else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["measure", "build", "draft"])
@@ -313,21 +352,13 @@ def main(argv=None):
                 else None
             )
             data = resolve(data, survey)
-            track, scene = generate(data, path_csv(args.path) if args.path else None)
+            path, synthetic = read_flight(args.path) if args.path else (None, False)
+            track, scene = generate(data, path)
+            if synthetic:
+                scene["report"]["synthetic"] = True
             status = scene["report"]["status"]
-            html = Path(__file__).with_name("viewer.html").read_text(encoding="utf-8")
-            files = {
-                "layout.json": encode(track),
-                "report.json": encode(scene["report"]),
-                "index.html": html.replace(
-                    "/*SCENE*/", encode(scene).replace("<", r"\u003c")
-                ),
-            }
-        args.out.mkdir(parents=True, exist_ok=False)
-        for name, content in files.items():
-            (args.out / name).write_text(content + "\n", encoding="utf-8")
-        print(status, args.out)
-        return 2 if status == "review" else 0
+            files = preview_files(track, scene)
+        return write_output(args.out, files, status)
     except (
         OSError,
         ValueError,

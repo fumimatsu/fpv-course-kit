@@ -34,14 +34,18 @@ Local tools and a Codex skill for reconstructing FPV race courses.
 
 ## 3. セットアップと初回デモ（日本語）
 
-Python **3.11 または 3.12** を使用します（リポジトリ直下で実行）。
+Python **3.11 または 3.12** を使用します（リポジトリ直下で実行）。macOS / Linux で Python 3.11 を使う場合は `python3.12` を `python3.11` に置き換えてください。仮想環境の有効化後は `python` が使えます。
 
 ```sh
-python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux
+# macOS / Linux (Python 3.12)
+python3.12 -m venv .venv
 source .venv/bin/activate
+```
+
+```powershell
+# Windows PowerShell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
 > Windows でスクリプト実行ポリシーにより有効化できない場合は、以降の `python` を `.\.venv\Scripts\python.exe` に置き換えて実行できます。
@@ -66,7 +70,20 @@ python course.py build examples/course.json --path examples/flight.csv --out bui
 python -m unittest discover -s tests -v
 ```
 
-`build/demo/index.html` をブラウザで開いて確認します。  
+ブラウザで `build/demo/index.html` を開きます。Mac では `open -a Safari build/demo/index.html` で開けます。Apple Silicon Mac で Python 3.11・3.12 のテストを実行し、Safari で付属デモの視点変更、Under への移動、再生を確認しました。VelociDrone への登録は Windows 専用です。
+
+### 飛行記録なしでコースを試す
+
+```sh
+python simulate.py examples/course.json --laps 3 --out build/simulation
+```
+
+`build/simulation/index.html` を開いて **Play** を押します。最初の Entry は進入専用です。A から A までが1周で、通過済みの行に ✓ が付きます。実際の飛行記録がある場合は上の `course.py build --path` を使ってください。
+
+模擬軌跡はゲートの中心と指定方向から生成します。障害物を自動で避ける機能はありません。`review` の場合もプレビューを開いて警告を確認できます。`pass` は生成した軌跡に対する判定です。現地の順序・向き・安全性は別途確認してください。[出力仕様](docs/format.md#synthetic-flight)
+
+### 学習済みPLYを調べる
+
 学習済みPLYから始める場合は、セットアップ後に以下を実行して `build/model-survey/index.html` を開きます：
 
 ```sh
@@ -115,6 +132,7 @@ python existing.py private/course.ply --out build/model-survey
 | `python plan.py <model.ply> --calibration ... --bounds ... --out <dir>` | 高さを絞った俯瞰図を作り、クリックで X, Z 座標を読む | なし |
 | `python pipeline.py doctor / install / inspect / run / assess` | 環境診断、Spirula導入、動画（単体・360度・複数テイク）の3DGS学習・評価 | なし（GPU学習時のみSpirula） |
 | `python detect.py <model.ply> --calibration ... --span ... --height ... --out <dir>` | 直立・水平（`--horizontal`）のゲート候補検出と確認HTML生成 | `requirements-gates.txt` |
+| `python simulate.py <course.json> --laps 3 --out <dir>` | 模擬飛行のCSVと周回タイム付きプレビューを生成 | なし |
 | `python raw_dvr.py <survey> <video> ... --out <dir>` | 360度SfM地図と HDZero Nano 90 生DVRから確認用軌跡CSVを生成（昼間4:3検証済・欠測あり） | `requirements-dvr.txt` |
 | `python dvr_path.py <images.bin> ... --out <flight.csv>` | SfM登録済みカメラ姿勢から時刻付き軌跡CSVを作成 | なし |
 | `python infer.py <candidates.json> --path/--lap ... --out <dir>` | 複数周の軌跡から通過順・向きを推定し、手元動画付き確認HTMLを生成 | なし |
@@ -127,14 +145,18 @@ python existing.py private/course.ply --out build/model-survey
 
 Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
 
-Use Python 3.11 or 3.12. From the repository root create and activate a virtual environment:
+Use Python 3.11 or 3.12. From the repository root, choose the commands for your platform. Substitute `python3.11` for `python3.12` if needed.
 
 ```sh
-python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-# macOS / Linux
+# macOS / Linux (Python 3.12)
+python3.12 -m venv .venv
 source .venv/bin/activate
+```
+
+```powershell
+# Windows PowerShell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
 Install dependencies (`requirements.txt` for core, or `requirements-all.txt` for gate detection and raw DVR localization too). Run the following once per new output directory. If activation is unavailable on Windows, replace `python` with `.\.venv\Scripts\python.exe` after setup.
@@ -148,6 +170,10 @@ python -m unittest discover -s tests -v
 ```
 
 Open **build/demo/index.html** in a desktop browser. Drag to rotate, use Side to separate the upper and lower gate, then click Under to seek to 1.53 s. Expect **pass** and six crossings. Change the Under normal to `[0,0,1]` in a copy and rebuild into another folder. Expect **review** with a reverse warning. The demo uses synthetic data only.
+
+On Apple Silicon, the Python 3.11 and 3.12 tests passed locally. Safari playback, view changes and seeking were checked with the bundled demo. Use `open -a Safari build/demo/index.html` on macOS.
+
+Without a recording, run `python simulate.py examples/course.json --laps 3 --out build/simulation` and open `build/simulation/index.html`. The viewer marks completed crossings and times each A-to-A lap after Entry. A [synthetic flight](docs/format.md#synthetic-flight) tests a proposed route only. Check warnings before relying on any clearance estimates.
 
 Already have a trained PLY? Skip training and open the local survey page:
 
