@@ -27,6 +27,7 @@ const data=/*SCENE*/, {boxes,faces,path,report}=data;
 const el=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
 const slider=document.querySelector('input'), label=document.querySelector('output');
 const colors={black:'#475460',white:'#eee',red:'#ed5367',orange:'#ff914a',yellow:'#ffdc5e',green:'#46bf75',cyan:'#4adde1',blue:'#4399fb',purple:'#b27dfa',pink:'#fb76bf',redpink:'#fb577f',lightblue:'#9bd2ff',darkgreen:'#287449'};
+Object.assign(colors,{ochre:'#af743c',brick:'#ab4944',plum:'#865379',leaf:'#43865b',slate:'#414956',apricot:'#ffa673',silver:'#b3bdc9',brown:'#7c5031',steel:'#738695',gold:'#ecb244'});
 const sum=(p,v,t=1)=>p.map((x,i)=>x+t*v[i]);
 const points=[data.start.position,...path.map(p=>p.slice(1)),...faces.map(f=>f.center)];
 const polys=[];

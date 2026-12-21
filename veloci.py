@@ -1,0 +1,268 @@
+"""Optional BlankCanvas adapter. Read-only by default, insert-only on explicit install."""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+from contextlib import closing
+from pathlib import Path
+
+import numpy as np
+
+from course import generate, path_csv, resolve
+from layout import COLORS, POLY, UP
+from survey import axes, require, vec
+
+PROFILE = Path.home() / "AppData/LocalLow/velocidrone/velocidrone"
+SCENE = 16
+# BlankCanvas free flight placement. Preserve measured height.
+START = np.array([-81.88, 0, 64.82])
+CATALOG = {
+    88: "DefaultSquare",
+    90: "DefaultStartGrid",
+    **{v: "Block" + k for k, v in COLORS.items()},
+    **{v: "PolyCube" + str(11 if v == 3403 else v - 3402) for v in POLY.values()},
+}
+
+
+def digest(value):
+    return hashlib.sha256(value.encode("utf8")).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def placed(data, path):
+    """Rigid placement before encoding, including flags, beams and the audit path."""
+    start = data["start"]
+    rot = axes(vec(start["forward"]) * [1, 0, 1], UP).T
+    shift = START - rot @ (vec(start["position"]) * [1, 0, 1])
+    for field, positions, directions in [
+        ("gates", ["center"], ["normal", "up"]),
+        ("blocks", ["center"], ["normal", "up"]),
+        ("flags", ["base"], ["toward"]),
+        ("beams", ["a", "b"], ["front"]),
+        ("start", ["position"], ["forward"]),
+    ]:
+        for item in [start] if field == "start" else data.get(field, []):
+            for key in positions:
+                item[key] = (rot @ vec(item[key]) + shift).tolist()
+            for key in directions:
+                if key in item:
+                    item[key] = (rot @ vec(item[key])).tolist()
+    if path is not None:
+        path = np.column_stack((path[:, 0], path[:, 1:] @ rot.T + shift))
+    track, scene = generate(data, path)
+    require(len(scene["boxes"]) > 0, "No visible objects")
+    require(scene["report"]["status"] != "review", str(scene["report"]["warnings"][:5]))
+    return track, scene["report"]
+
+
+def database(file, mode="ro"):
+    require(file.is_file(), f"Missing {file}")
+    return sqlite3.connect(
+        file.resolve().as_uri() + "?mode=" + mode, uri=True, timeout=3
+    )
+
+
+def user_db(folder):
+    files = [f for f in folder.glob("user*.db") if re.fullmatch(r"user\d+\.db", f.name)]
+    require(
+        len(files) == 1, "Expected exactly one user database. Check the profile folder."
+    )
+    return files[0]
+
+
+def catalog(folder, ids):
+    with closing(database(folder / "settings.db")) as db:
+        require(
+            db.execute("SELECT name FROM sceneries WHERE id=?", (SCENE,)).fetchall()
+            == [("BlankCanvas",)],
+            "BlankCanvas scene mismatch",
+        )
+        parts = {
+            i: (name, str(gate).lower())
+            for i, name, gate in db.execute("SELECT id,name,gate FROM trackprefabs")
+        }
+        for i in ids:
+            name, g = parts.get(i, ("", ""))
+            require(
+                i in CATALOG
+                and name.lower() == CATALOG[i].lower()
+                and g in (("true", "1") if i == 88 else ("false", "0")),
+                f"Incompatible part {i}: {name}",
+            )
+    return {i: parts[i][0] for i in sorted(ids)}
+
+
+def check_schema(db):
+    fields = {r[1]: r for r in db.execute("PRAGMA table_info(tracks)")}
+    require(
+        set(fields)
+        == set(
+            "id scene_id name value protected_track online_id rating favourite date type".split()
+        )
+        and fields["id"][5] == 1,
+        "Unrecognized tracks schema",
+    )
+    require(
+        not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE tbl_name='tracks' AND type='trigger'"
+        ).fetchone(),
+        "Unexpected track triggers",
+    )
+
+
+def row(db, name):
+    rows = db.execute(
+        "SELECT id,scene_id,value,protected_track,online_id FROM tracks WHERE name=? COLLATE NOCASE",
+        (name,),
+    ).fetchall()
+    require(len(rows) <= 1, "Duplicate names")
+    return rows[0] if rows else None
+
+
+def game_closed():
+    require(os.name == "nt", "Local install requires Windows")
+    tasklist = Path(os.environ["SystemRoot"]) / "System32" / "tasklist.exe"
+    p = subprocess.run(
+        [str(tasklist), "/FO", "CSV", "/NH"], capture_output=True, check=True
+    )
+    require(b'"' in p.stdout, "Unable to check running applications")
+    require(b"velocidrone.exe" not in p.stdout.lower(), "Close VelociDrone first")
+
+
+def snapshot(file, dest):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("xb"):
+        pass
+    with closing(database(file)) as src, closing(database(dest, "rw")) as dst:
+        src.backup(dst, pages=4096)
+        require(
+            dst.execute("PRAGMA quick_check").fetchall() == [("ok",)],
+            "Backup failed integrity check",
+        )
+        check_schema(dst)
+
+
+def insert(file, name, blob, backup):
+    game_closed()
+    with closing(database(file, "rw")) as db:
+        check_schema(db)
+        ver = db.execute("pragma data_version").fetchone()
+        require(row(db, name) is None, "Name already exists")
+        snapshot(file, backup)
+        game_closed()
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            require(
+                ver == db.execute("pragma data_version").fetchone()
+                and row(db, name) is None,
+                "Database changed during backup",
+            )
+            stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            key = db.execute(
+                "INSERT INTO tracks (scene_id,name,value,protected_track,online_id,rating,favourite,date,type) VALUES (?,?,?,0,0,0,1,?,0)",
+                (SCENE, name, blob, stamp),
+            ).lastrowid
+            require(
+                row(db, name) == (key, SCENE, blob, 0, 0) and db.total_changes == 1,
+                "Unexpected write",
+            )
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+    with closing(database(file)) as db:
+        require(row(db, name) == (key, SCENE, blob, 0, 0), "Committed row mismatch")
+    return key
+
+
+def execute(a):
+    folder = a.profile.resolve()
+    if a.action == "catalog":
+        return catalog(folder, CATALOG)
+    require(
+        a.project
+        and a.name
+        and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,30}", a.name),
+        "Supply project and a short ASCII track name",
+    )
+    track, report = placed(
+        resolve(read(a.project), read(a.points) if a.points else None),
+        path_csv(a.path) if a.path else None,
+    )
+    blob = json.dumps(track, separators=(",", ":"), allow_nan=False)
+    used = {p["prefab"] for group in track.values() for p in group}
+    catalog(folder, used)
+    file = user_db(folder)
+    with closing(database(file)) as db:
+        check_schema(db)
+        old = row(db, a.name)
+    summary = dict(
+        name=a.name,
+        scene="BlankCanvas",
+        parts=len(track["barriers"]),
+        gates=len(track["gates"]),
+        screening=report["status"],
+        sha256=digest(blob),
+    )
+    if a.action == "verify":
+        require(old and old[1:] == (SCENE, blob, 0, 0), "Missing or different track")
+        return dict(summary, verified_id=old[0])
+    require(old is None, "Name already exists, choose a new one")
+    if a.action == "check":
+        return dict(summary, profile=str(file), available=True)
+    require(a.confirm == a.name, "Repeat the name with --confirm NAME to install")
+    require(
+        report["status"] == "pass" or (not a.path and a.allow_unverified),
+        "Provide a passing path or explicitly allow an editor test without a path.",
+    )
+    require(a.out is not None, "Specify a new private backup folder with --out")
+    backup = a.out.resolve()
+    require(not backup.is_relative_to(folder), "Keep backups outside the profile")
+    backup.mkdir(parents=True, exist_ok=False)
+    dest = backup / file.name
+    receipt = dict(summary, backup=str(dest), database=str(file))
+    (backup / "request.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
+    key = insert(file, a.name, blob, dest)
+    receipt["verified_id"] = key
+    (backup / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
+    return receipt
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("action", choices=["catalog", "check", "install", "verify"])
+    p.add_argument("project", nargs="?", type=Path)
+    p.add_argument("--profile", type=Path, default=PROFILE)
+    p.add_argument("--points", type=Path)
+    p.add_argument("--path", type=Path)
+    p.add_argument("--name")
+    p.add_argument("--confirm")
+    p.add_argument("--out", type=Path)
+    p.add_argument("--allow-unverified", action="store_true")
+    a = p.parse_args()
+    try:
+        print(json.dumps(execute(a), indent=2))
+    except (
+        OSError,
+        sqlite3.Error,
+        ValueError,
+        KeyError,
+        TypeError,
+        subprocess.CalledProcessError,
+    ) as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

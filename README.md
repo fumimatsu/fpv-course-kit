@@ -3,6 +3,8 @@
 **現地のゲートを測り、飛行ラインと重ねて、通過方向の間違いを見つける。**
 Local tools and a Codex skill for reconstructing FPV race courses. [English quick start](#english-quick-start) · [Field guide](docs/field.md) · [Format](docs/format.md)
 
+撮影は360度カメラを推奨します。スマホ単独での復元は検証中です。出来上がったコースは下の「VelociDroneで飛ばす」から確認できます。
+
 このリポジトリを開くと、Codexが手元の資料を調べ、測量やコース作成を進められます。付属の架空コースでは、上を越えて反転し、同じ位置の下段を逆向きに抜けるラインを検査できます。ゲーム、GPU、外部APIキーはデモに不要です。
 
 | 手元の資料 | できること |
@@ -14,11 +16,11 @@ Local tools and a Codex skill for reconstructing FPV race courses. [English quic
 | 上下に抜ける四角い開口 | [水平枠も検出する `--horizontal`](docs/gates.md)。上昇・下降は軌跡で判定 |
 | 360度撮影のSfMデータとHDZero Nano 90 | [生DVRから確認用の位置を推定](docs/raw-dvr.md)。昼間・左右黒帯付きの4:3映像で検証。欠測あり |
 | ゲート候補＋DVRの位置推定結果 | [通過ゲートの自動選別、順序・向きの推定、手元の動画での確認](docs/dvr.md) |
-
-> 検出した候補と同じ座標系のDVR軌跡を使って、通過順と進行方向を推定して。複数周で一致した通過と、欠損・逆向き・順序が曖昧な箇所を分けて、映像を確認できる画面にして。
 | iPhoneなどの通常動画、2:1全天球動画、同期した魚眼ペア | [Spirulaの導入・撮影・3DGS学習・評価](docs/video.md)を共通CLIで実行。DVRは通過方向の照合にも利用 |
 | 同一会場の複数の通常動画 | `--takes` で撮影ごとの画角を推定し、一つの座標系に統合 |
 | 上方向と縮尺の分かる点群 | [ゲート候補の検出・順序と方向の確認](docs/gates.md)。別途SciPyを使用 |
+
+> 検出した候補と同じ座標系のDVR軌跡を使って、通過順と進行方向を推定して。複数周で一致した通過と、欠損・逆向き・順序が曖昧な箇所を分けて、映像を確認できる画面にして。
 
 > private/ のスマホ動画は同じコースを別々に歩いたものです。--takes で統合して、各動画の登録率と撮影範囲を確認してください。実測した縮尺とゲートの寸法を使って候補を検出し、DVRで順序と向きを確認できるようにしてください。
 
@@ -28,7 +30,7 @@ Local tools and a Codex skill for reconstructing FPV race courses. [English quic
 
 Use [the video workflow](docs/video.md) with a local coding agent or manually. Supply one normal phone video or use `--projection equirect` for a stitched panorama. Only the GPU workflow needs Spirula.
 
-**試作版の境界**　出力はローカルで検査する設計データです。VelociDroneに直接インポートできる .trk の生成、VDGSプラグインの導入、ゲームのDBへの登録、自動公開は行いません。ゲーム内の接触・計時は別途試走してください。
+**VelociDroneで飛ばす**　[部品の使い方・Skyloopデモ・新規登録と復旧](docs/veloci.md)。通常のビルドではゲームのデータを変更しません。対応するWindows版では、任意の登録ツールが保存DBのバックアップ後にローカルコースを1件追加します。公式のインポート機能ではありません。ゲーム内の接触と計時は試走で確認してください。
 
 ## インストール前に試す
 
@@ -71,6 +73,6 @@ To measure a real course, see [input formats and examples](docs/format.md). The 
 
 ## Status & license
 
-Early preview. Includes a Spirula Studio adapter for single and multi-take surveys, experimental [gate detection and review](docs/gates.md), an experimental VelociDrone stock-part layout writer and a repository skill. No playable track importer or simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI. MIT covers the Kit's own code and instructions. External software retains its own terms.
+Early preview. Prefer 360 capture. Phone-only reconstruction is experimental. Includes a Spirula Studio adapter, [gate review](docs/gates.md), a repository skill and an optional [local VelociDrone installer](docs/veloci.md) for compatible Windows profiles. No simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI. MIT covers the Kit's own code and instructions. Third-party software remains subject to its own terms.
 
 [MIT](LICENSE) applies to this kit and its synthetic fixtures. Third-party applications, user footage and dependencies retain their own terms.

@@ -11,6 +11,12 @@ COLORS = dict(
     )
 )
 UP = np.array([0.0, 1.0, 0.0])
+POLY = dict(
+    zip(
+        "ochre brick plum leaf slate apricot silver brown steel gold".split(),
+        range(3403, 3413),
+    )
+)
 
 
 def quaternion(r):
@@ -67,12 +73,25 @@ def build(data):
     )
 
     def block(name, c, r, size, color):
-        require(color in COLORS, "unsupported color " + str(color))
-        obj = part(COLORS[color], c - r[:, 1] * size[1] / 2, r, size)
+        require(color in COLORS or color in POLY, "unsupported color " + str(color))
+        pivot = c - r[:, 1] * size[1] / 2
+        poly = color in POLY
+        if poly:
+            obj = part(
+                POLY[color],
+                pivot,
+                np.column_stack((r[:, 0], -r[:, 2], r[:, 1])),
+                np.asarray(size)[[0, 2, 1]],
+            )
+        else:
+            obj = part(COLORS[color], pivot, r, size)
         bars.append(obj)
         tr = obj["trans"]
         rot = rotation(tr["rot"])
         dims = np.array(tr["scale"]) / 100
+        if poly:
+            rot = np.column_stack((rot[:, 0], rot[:, 2], -rot[:, 1]))
+            dims = dims[[0, 2, 1]]
         center = np.array(tr["pos"]) / 100 + rot[:, 1] * dims[1] / 2
         boxes.append(
             dict(
@@ -108,6 +127,38 @@ def build(data):
             block(name, c + side * x * (w + t) / 2, r, [t, h, t], color)
             if side == 1 or kind == "frame":
                 block(name, c + side * y * (h + t) / 2, r, [w + 2 * t, t, t], color)
+    for flag in data.get("flags", []):
+        name = flag["id"]
+        require(isinstance(name, str) and name.strip(), "flag needs id")
+        base = vec(flag["base"])
+        w, h = map(number, flag["size"])
+        require(w > 0.1 and h > 0.4, "invalid flag size")
+        side = unit(vec(flag["toward"]) * [1, 0, 1])
+        r = np.column_stack((side, UP, np.cross(side, UP)))
+        block(name, base + UP * h / 2, r, [0.055, h, 0.055], "white")
+        for k in range(6):
+            width = w * (1 - 0.025 * k * k)
+            block(
+                name,
+                base + UP * h * (0.45 + 0.1 * k) + side * width / 2,
+                r,
+                [width, 0.1 * h, 0.035],
+                "white" if k == 2 else flag["color"],
+            )
+    for beam in data.get("beams", []):
+        name = beam["id"]
+        require(isinstance(name, str) and name.strip(), "beam needs id")
+        a, b = vec(beam["a"]), vec(beam["b"])
+        y = unit(b - a)
+        x = unit(np.cross(y, vec(beam["front"])))
+        width, depth = map(number, beam["section"])
+        block(
+            name,
+            (a + b) / 2,
+            np.column_stack((x, y, np.cross(x, y))),
+            [width, np.linalg.norm(b - a), depth],
+            beam["color"],
+        )
     for obj in data.get("blocks", []):
         require(isinstance(obj["id"], str) and obj["id"].strip(), "block needs id")
         block(

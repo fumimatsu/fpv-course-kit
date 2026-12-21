@@ -18,11 +18,12 @@ let tick;
 const document={getElementById:node,querySelector:node,createElement:()=>node(Symbol())};
 runInNewContext(src,{document,window:{},devicePixelRatio:1,performance:{now:()=>0},
   requestAnimationFrame:f=>{tick=f}},{timeout:2000});
-assert.equal(node('events').children.length,6);
+const skyloop=process.argv[3]==='skyloop';
+assert.equal(node('events').children.length,skyloop?11:6);
 assert(strokes>85);
 node('events').children[2].onclick();
-assert.equal(node('input').value,.9);
+assert.equal(node('input').value,skyloop?4.32:.9);
 for(const id of ['top','side','orbit','labels','play'])node(id).onclick();
 tick(300);
-assert.equal(node('input').value,1.2);
+assert.ok(Math.abs(node('input').value-(skyloop?4.62:1.2))<1e-8);
 console.log('Demo draw, views, seek and playback OK');

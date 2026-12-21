@@ -30,6 +30,14 @@ The fit rejects a direction hint over roughly 60° from either normal and a corn
 - blocks are physical obstacles or scenery. Each has id, center, normal, optional up, size [width,height,depth], color. Use a block for a flag pole and a separate plane on the flown side. Preserve flight geometry when adding scenery.
 - Stock layout conventions used here are grid 90, timing plane 88, blocks 2218–2230. Positions are centimetres, local scale values multiplied by 100, rotations rounded WXYZ × 1000. Block and plane pivots lie on their lower faces. The generated layout.json uses local design coordinates. It does not calibrate the game's spawn location or check your game version. It cannot be imported by renaming it.
 
+Optional arrays in the project (see [Skyloop](../examples/skyloop.json)). All dimensions are metres.
+
+- `flags` use `{"id":"f1","base":[0,0,3],"toward":[1,0,0],"size":[0.6,3],"color":"cyan"}`. Supply the pole foot, horizontal direction of the fabric, width and height. The pole and six strips are physical parts. Add a separate timing plane if required.
+- `beams` use `{"id":"b1","a":[0,0,3],"b":[2,3,3],"front":[0,0,1],"section":[0.1,0.12],"color":"steel"}`. Endpoints define the long axis. Front must not be parallel to it. Section means width and depth.
+- Additional solid colors in ID order 3403–3412 are ochre, brick, plum, leaf, slate, apricot, silver, brown, steel and gold. PolyCube uses local Z for height. The encoder swaps axes and scale together. Preview hues are approximate.
+
+See [local registration](veloci.md) for placement and compatibility checks.
+
 ## 4 · Flight screening
 [flight.csv](../examples/flight.csv) needs t,x,y,z in increasing seconds and aligned metres. Sample before and after each plane. The checker interpolates sign changes inside the encoded openings. Touching a plane and returning to the same side does not count. A segment crossing the radius-expanded oriented box of any block is flagged. Corners are conservative. Ground, launch pad, attitude, propeller shape, controller latency and game rules are outside this test. A camera trajectory can differ from the centre of the aircraft.
 
