@@ -1,4 +1,4 @@
-# ゲート候補を調べる / Find upright frames
+# ゲート候補を調べる / Find gate frames
 
 通常のデモや動画処理にはSciPyは不要です。検出を使う場合だけ、仮想環境で以下を実行します。
 
@@ -13,6 +13,16 @@ python detect.py build/takes/model/model.ply --frame spirula --meters-per-unit 1
 - candidates.png は候補図、candidates.json は座標、index.html はローカル確認画面です。地図上の同じ場所を繰り返しクリックして上下段を切り替えられます。正面断面は候補面から前後35cmの範囲です。
 - 矢印の初期方向は任意です。DVRで向きを確認し、必要なら Reverse で反転。Clear W/H に実際の開口内寸を入力し、通過順に Add pass を押します。同じ開口も繰り返し指定できます。Export gate list で選んだ通過面のJSONを保存します。作業中の選択は再読込で失われます。
 - 保存ファイルの gates を [course.json](format.md) に移し、同じ座標系のスタート位置・向き、ラップ設定を補います。出力は plane（計時面）です。枠や衝突形状は寸法を別途確認してから追加してください。sources は各計時面の候補IDです。選択した座標は推定値なので、ゲートごとの中心や高さを確認してから利用します。
+
+## 上昇・下降するタワー / Vertical traversal
+
+上のコマンドに `--horizontal` を追加すると、直立枠の上辺につながる水平な正方形も探します。水平開口の一辺は `--span` です。地図の黄色い四角と H 番号が候補です。UP は上昇、DOWN は下降。断面図の上下は地面に平行な局所軸 `up` です。書き出した計時面ではこの軸も保持してください。
+
+候補を [DVRの通過推定](dvr.md) に渡して順序を確認します。複数段を一気に下る場合や同じ開口を往復する場合があります。タイムスタンプと映像を見比べてください。タワーに入る際は空しか映らず測位が途切れやすく、斜めのかすめ飛行や隣の穴への誤測位にも注意が必要です。欠落をまたぐ交差は自動採択されません。
+
+With `--horizontal`, the detector tests both sides of each upright crossbar for a square with four supported rails and a clear centre. When Gaussian scales are available, this extra pass discards splats with a largest sigma of 8 cm or more to suppress broad sky artefacts. This can also hide real material. Inspect the unfiltered slice and footage before accepting any opening. Standalone hoops, tilted shafts and rectangles are outside this search.
+
+Horizontal candidates use +Y as their unsigned axis, `up` in the XZ plane and `height_m` equal to the span. Inference computes both offsets in the plane basis. If one direction has no clean observations but gap-only crossings on at least as many laps as the other direction (minimum two and at least the configured lap threshold), `opposite_gap_conflict` holds the apparently clean direction for manual review. Check the individual events in evidence.csv. A gap never votes for a pass.
 
 ## Detection assumptions
 

@@ -27,6 +27,34 @@ def frame(y=0, top=True):
 
 @unittest.skipUnless(importlib.util.find_spec("scipy"), "Optional scipy")
 class Candidates(unittest.TestCase):
+    def test_horizontal_square(self):
+        u = np.array([0.6, 0, -0.8])
+        r = np.array([0.8, 0, 0.6])
+        c = np.array([1, 2.8, -3]) + 1.4 * u
+        p = np.vstack(
+            [
+                frame(),
+                [
+                    c + i * x + 1.4 * j * s
+                    for x in np.arange(-1.4, 1.4, 0.07)
+                    for i, j in [(u, r), (r, u)]
+                    for s in (-1, 1)
+                ],
+            ]
+        )
+        seeds = d.detect(frame(), 2.8, 2.8, 0.45)
+        self.assertFalse(d.horizontal(frame(), seeds, 2.8))
+        items = d.horizontal(p, seeds, 2.8)
+        self.assertEqual(len(items), 1)
+        np.testing.assert_allclose(items[0]["center"], c, atol=0.08)
+        self.assertEqual(items[0]["normal_axis"], [0, 1, 0])
+        panel = [
+            c + x * r + z * u
+            for x in np.arange(-1, 1, 0.1)
+            for z in np.arange(-1, 1, 0.1)
+        ]
+        self.assertFalse(d.horizontal(np.vstack([p, panel]), seeds, 2.8))
+
     def test_rotation_and_axis(self):
         items = d.detect(frame(), 2.8, 2.8, 0.4)
         self.assertEqual(len(items), 1)

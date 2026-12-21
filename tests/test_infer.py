@@ -19,6 +19,35 @@ def run(paths, meta=None, votes=1):
 
 
 class Inference(unittest.TestCase):
+    def test_shaft(self):
+        meta = dict(
+            height=3,
+            candidates=[
+                dict(
+                    id=str(i),
+                    center=[0, i, 0],
+                    normal_axis=[0, 1, 0],
+                    up=[0.8, 0, 0.6],
+                    post_span_m=2,
+                    height_m=2,
+                )
+                for i in [1, 3]
+            ],
+        )
+        up = [[0, 0, 0, 0], [0.1, 0, 2, 0], [0.2, 0, 4, 0]]
+        down = [[t, x, 4 - y, z] for t, x, y, z in up]
+        rows = run([up + [[0.3, 0, 2, 0], [0.4, 0, 0, 0]]], meta)["passes"]
+        self.assertEqual(
+            [(r["id"], r["sign"]) for r in rows],
+            [("1", 1), ("3", 1), ("3", -1), ("1", -1)],
+        )
+        self.assertEqual(rows[2]["up"], [0.8, 0, 0.6])
+        self.assertFalse(run([[[t, 1, y, 0.75] for t, x, y, z in up]], meta)["passes"])
+        gap = [[0, 0, 0, 0], [0.3, 0, 4, 0]]
+        report = run([down, down, gap, gap], meta, 2)
+        self.assertFalse(report["passes"])
+        self.assertIn("opposite_gap_conflict", report["laps"][0]["events"][0]["flags"])
+
     def setUp(self):
         self.path = [[0, 0, 1, -0.5], [0.1, 0, 1, 0.5], [0.2, 0, 1, 1.5]]
         self.back = [[t, x, y, 1 - z] for t, x, y, z in self.path]

@@ -1,4 +1,4 @@
-"""Propose upright gate frames, never flight order or clearance."""
+"""Propose upright and optional horizontal frames, never order or clearance."""
 
 import argparse
 import base64
@@ -14,7 +14,7 @@ from plan import vertices
 from survey import require
 
 
-def cloud(path, frame, scale, ground, ceiling):
+def cloud(path, frame, scale, ground, ceiling, max_sigma=0.30):
     v = vertices(path)
     p = np.column_stack([v[k] for k in "xyz"]).astype(float)
     if frame == "spirula":
@@ -26,7 +26,7 @@ def cloud(path, frame, scale, ground, ceiling):
         ok &= v["opacity"] > np.log(0.1 / 0.9)
     if all("scale_" + str(i) in v.dtype.names for i in range(3)):
         for i in range(3):
-            ok &= v["scale_" + str(i)] < np.log(0.30 / scale)
+            ok &= v["scale_" + str(i)] < np.log(max_sigma / scale)
     p = p[ok]
     require(len(p) > 0, "No usable points. Check up axis, scale, ground and height.")
     return p[np.unique(np.floor(p / 0.10), axis=0, return_index=True)[1]]
@@ -156,6 +156,55 @@ def detect(p, span, height, tol, min_score=21):
     return keep
 
 
+def horizontal(p, items, span, min_score=21):
+    """Seed squares on either side of a measured crossbar. Require four rails."""
+    tree = cKDTree(p)
+    candidates = []
+    for g in items:
+        u = np.array(g["normal_axis"])
+        r = np.cross([0, 1, 0], u)
+        bar = np.array(g["center"])
+        bar[1] = g["top_y_m"]
+        for sign in (-1, 1):
+            c = bar + sign * span / 2 * u
+            local = p[tree.query_ball_point(c, span * 0.8)] - c
+            q = local[np.abs(local[:, 1]) < 0.21] @ np.stack((u, r)).T
+            inner = q[(np.abs(q) < span * 0.31).all(axis=1)]
+            occupied = len(np.unique(np.floor(inner / span * 8), axis=0))
+            if occupied > 8:
+                continue
+            support = []
+            for x, y in (q.T, q.T[::-1]):
+                for side in (-1, 1):
+                    edge = y[
+                        (np.abs(x - side * span / 2) < 0.24) & (abs(y) < span * 0.36)
+                    ]
+                    support.append(len(np.unique(np.floor((edge / span + 0.36) * 10))))
+            score = sum(support) * 0.75 - occupied * 0.4
+            if min(support) >= 5 and score >= min_score:
+                candidates.append(
+                    dict(
+                        center=c.tolist(),
+                        normal_axis=[0, 1, 0],
+                        up=u.tolist(),
+                        post_span_m=span,
+                        height_m=span,
+                        support=support,
+                        interior_cells=occupied,
+                        score=score,
+                    )
+                )
+    keep = []
+    for g in sorted(candidates, key=lambda v: -v["score"]):
+        if any(
+            np.linalg.norm(np.subtract(g["center"], k["center"])) < 0.50 for k in keep
+        ):
+            continue
+        g["id"] = f"H{len(keep) + 1:03}"
+        keep.append(g)
+    return keep
+
+
 def overlay(p, items, path):
     # North-up XZ review. Vertical levels share one marker location.
     img = Image.new("RGB", (1400, 1200), "#0e1a26")
@@ -186,7 +235,21 @@ def overlay(p, items, path):
         c = np.array(g["center"][::2])
         n = g["normal_axis"]
         d = np.array([n[2], -n[0]]) * 0.5 * g["post_span_m"]
-        draw.line([tuple(pixel(c - d)), tuple(pixel(c + d))], fill="#63efcc", width=4)
+        if "up" in g:
+            a = np.array(g["up"][::2]) * g["height_m"] / 2
+            b = np.array([-a[1], a[0]])
+            draw.polygon(
+                [
+                    tuple(pixel(c + i * a + j * b))
+                    for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))
+                ],
+                outline="#ffb845",
+                width=3,
+            )
+        else:
+            draw.line(
+                [tuple(pixel(c - d)), tuple(pixel(c + d))], fill="#63efcc", width=4
+            )
         x, z = pixel(c)
         key = (round(x / 40), round(z / 30))
         line = labels.get(key, 0)
@@ -210,9 +273,10 @@ def review(out, p, items, pixel, meta):
         c = np.array(item["center"])
         n = np.array(item["normal_axis"])
         w = item["post_span_m"]
-        h = meta["height"]
+        h = item.get("height_m", meta["height"])
         ids = tree.query_ball_point(c[::2], w * 0.8 + 0.5)
-        local = (p[ids] - c) @ np.array([[n[2], 0, -n[0]], [0, 1, 0], n]).T
+        up = item.get("up", [0, 1, 0])
+        local = (p[ids] - c) @ np.array([np.cross(up, n), up, n]).T
         xy = local[(np.abs(local[:, 2]) < 0.35) & (np.abs(local[:, 1]) < h * 0.8), :2]
         views.append(
             dict(
@@ -253,6 +317,11 @@ def main():
         required=True,
         help="Approximate top to bottom rail spacing in metres",
     )
+    cli.add_argument(
+        "--horizontal",
+        action="store_true",
+        help="Also search for horizontal squares of side --span atop upright frames",
+    )
     cli.add_argument("--tolerance", type=float, default=0.45)
     cli.add_argument(
         "--min-score",
@@ -275,6 +344,10 @@ def main():
     p = cloud(a.ply, a.frame, a.meters_per_unit, a.ground, a.ceiling)
     require(0 <= a.min_score <= 24, "Score must be between 0 and 24")
     items = detect(p, a.span, a.height, a.tolerance, a.min_score)
+    if a.horizontal:
+        # Broad sky splats can fill the apparent opening of high towers.
+        fine = cloud(a.ply, a.frame, a.meters_per_unit, a.ground, a.ceiling, 0.08)
+        items.extend(horizontal(fine, items, a.span, a.min_score))
     a.out.mkdir(parents=True)
     report = dict(
         status="review_required" if items else "no_candidates",
@@ -286,6 +359,7 @@ def main():
         height=a.height,
         tolerance=a.tolerance,
         min_score=a.min_score,
+        horizontal=a.horizontal,
         candidates=items,
     )
     (a.out / "candidates.json").write_text(

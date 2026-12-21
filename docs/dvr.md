@@ -32,6 +32,14 @@ By default exclude gaps over 0.16 s, jumps over 40 m/s, grazing angles (absolute
 
 For multiple laps each signed pass needs support in at least two laps by default. Set --min-laps explicitly for more support. Repeated passages in the same direction are numbered within each lap. A missed repeat can change that numbering. Relative order is voted on using shared laps, with stronger precedence edges first. Cycles and disagreements are flagged. For incomparable pairs, fractional lap times suggest a display order only. Verify uncertain_order, conflicting_order, both_directions_seen, cycle, repeat and single_observation in the footage. A single flight retains chronological order. Angled, stacked, missed and horizontal openings need special care. The output may be incomplete even with no flags.
 
+### 上下通過の照合
+
+縦に通過する正方形の枠がある場合は detect.py に `--horizontal` を加え、同じ infer.py の手順で照合します。真上・真下の撮影では背景が消え、隣の枠への誤測位が起きます。`opposite_gap_conflict` は反対向きの通過が複数周で欠測に重なり、方向の決定を保留した印です。前後のゲート、枠の段数、上昇・下降を映像で確認してください。欠測区間を直線でつないで通過の根拠にすることはできません。
+
+### VDGS用の軽量化は任意
+
+標準部品で組む場合は元の点群で測定します。VDGS用の別コピーを作る場合は、検証済みのカメラ姿勢を元のPLY座標に戻して [Course Splat](https://github.com/fumimatsu/course-splat-oss) に渡せます。[9列の例](https://github.com/fumimatsu/course-splat-oss/blob/main/examples/path.csv) はカメラ位置・注視点・上方向です。位置だけの flight.csv ではロールやカメラチルトが分かりません。複数ライン、スタート台、上下通過とコース外側の視点を含め、支柱・裏面の欠落を確認してください。
+
 ## 3. 映像確認 / Local review
 
 Open index.html. Pick a pass, then the observation and matching local MP4. Files stay in the browser. Replay ±1 s seeks around the inferred time. A positive offset adds seconds to the CSV time. An MPEG-TS recording may need a browser-compatible local copy with the same time origin. If the loaded clip changes, verify the offset again. Use Reverse, Move up/down and Exclude as needed. Other crossings lists excluded or weak events for inspection and manual insertion. Save before closing. Only confirmed passes are exported.

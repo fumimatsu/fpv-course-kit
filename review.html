@@ -28,14 +28,15 @@ function draw(){
  list.selectedIndex=current
  const [x,y]=v.uv,dx=n[0]*sign,dy=-n[2]*sign
  el('marker').setAttribute('cx',x);el('marker').setAttribute('cy',y)
- el('arrow').setAttribute('d','M-46 0H52M37 -13L52 0L37 13')
+ el('arrow').setAttribute('d',g.up?'':'M-46 0H52M37 -13L52 0L37 13')
  el('arrow').setAttribute('transform','translate('+x+' '+y+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')')
  el('info').textContent='XYZ '+g.center.map(t=>t.toFixed(2)).join(' / ')+' m · span '+g.post_span_m.toFixed(2)+' m'
- el('angle').textContent='Normal '+n.map(t=>(sign*t).toFixed(2)).join(', ')
- const ctx=el('section').getContext('2d'),s=Math.min(370/g.post_span_m,240/meta.height)
+ el('angle').textContent=(g.up?(sign>0?'UP · ':'DOWN · '):'')+'Normal '+n.map(t=>(sign*t).toFixed(2)).join(', ')
+ const h=g.height_m??meta.height
+ const ctx=el('section').getContext('2d'),s=Math.min(370/g.post_span_m,240/h)
  ctx.clearRect(0,0,640,404);ctx.fillStyle='#78e5cb'
  for(const [a,b] of v.section)ctx.fillRect(320+sign*s*a/100,202-s*b/100,4,4)
- ctx.strokeStyle='#ffc270';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.strokeRect(320-g.post_span_m*s/2,202-meta.height*s/2,g.post_span_m*s,meta.height*s)
+ ctx.strokeStyle='#ffc270';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.strokeRect(320-g.post_span_m*s/2,202-h*s/2,g.post_span_m*s,h*s)
 }
 function select(i){current=(i+gates.length)%gates.length;sign=1;el('message').textContent='';draw()}
 el('count').textContent=gates.length+' candidates · review required'
@@ -54,9 +55,9 @@ else{
  }
  el('add').onclick=()=>{
  const g=gates[current],opening=[el('width').valueAsNumber,el('height').valueAsNumber]
- if(!opening.every(t=>t>0&&Number.isFinite(t))||opening[0]>g.post_span_m||opening[1]>meta.height){el('message').textContent='Check the measured clear dimensions against span and height.';return}
+ if(!opening.every(t=>t>0&&Number.isFinite(t))||opening[0]>g.post_span_m||opening[1]>(g.height_m??meta.height)){el('message').textContent='Check the measured clear dimensions against span and height.';return}
  const id='G'+String(route.length+1).padStart(3,'0')
- route.push({id,kind:'plane',center:g.center,normal:g.normal_axis.map(t=>sign*t),opening,source:g.id,direction:sign>0?'+':'−'})
+ route.push({id,kind:'plane',center:g.center,normal:g.normal_axis.map(t=>sign*t),up:g.up,opening,source:g.id,direction:sign>0?'+':'−'})
  el('message').textContent=id+' added';refresh();el('route').scrollTop=el('route').scrollHeight
  }
  el('undo').onclick=()=>{route.pop();el('message').textContent='';refresh()}

@@ -1,4 +1,4 @@
-"""Infer upright course passes from DVR-derived, registered Y-up poses."""
+"""Infer course passes from DVR-derived, registered Y-up poses."""
 
 import argparse
 import csv
@@ -27,7 +27,8 @@ def crossings(
             gaps.append([float(time[j]), float(time[j + 1])])
     for g in meta["candidates"]:
         n = np.array(g["normal_axis"], float)
-        r = np.cross([0, 1, 0], n)
+        up = g.get("up", [0, 1, 0])
+        r = np.cross(up, n)
         pos = path[:, 1:] - g["center"]
         d = pos @ n
         ids = np.flatnonzero(abs(d) > 1e-8)
@@ -40,8 +41,10 @@ def crossings(
             if not start <= at < end:
                 continue
             hit = pos[j + 1] if k > j + 1 else pos[j] + f * step
-            x, y = abs(hit @ r), abs(hit[1])
-            margin = min(g["post_span_m"] / 2 - x, meta["height"] / 2 - y)
+            x, y = abs(hit @ r), abs(hit @ up)
+            margin = min(
+                g["post_span_m"] / 2 - x, g.get("height_m", meta["height"]) / 2 - y
+            )
             if margin < 0:
                 continue
             angle = abs(step @ n) / np.linalg.norm(step)
@@ -199,9 +202,16 @@ def infer(meta, inputs, min_laps, max_gap=0.16, max_speed=40, edge=0.18, cosine=
         )
         vec(g["center"])
         n = vec(g["normal_axis"])
+        up = vec(g.get("up", [0, 1, 0]))
         require(
-            abs(n[1]) < 1e-5 and abs(np.linalg.norm(n) - 1) < 1e-5,
-            "Expected upright frame with horizontal unit normal",
+            abs(n @ up) < 1e-5
+            and abs(np.linalg.norm(n) - 1) < 1e-5
+            and abs(np.linalg.norm(up) - 1) < 1e-5,
+            "Expected perpendicular unit normal and up axes",
+        )
+        require(
+            number(g.get("height_m", meta["height"])) > 2 * edge,
+            "Check frame height/edge",
         )
         require(number(g["post_span_m"]) > 2 * edge, "Check frame span/edge")
         gates[name] = g
@@ -219,11 +229,33 @@ def infer(meta, inputs, min_laps, max_gap=0.16, max_speed=40, edge=0.18, cosine=
         lap["clip"] = label
         lap["coverage"] = [float(max(lo, path[0, 0])), float(min(hi, path[-1, 0]))]
         laps.append(lap)
+    # A pose gap can hide one direction while a neighbouring shaft attracts
+    # spurious, apparently clean hits in the other. Never promote gap hits.
+    for name, g in gates.items():
+        if abs(g["normal_axis"][1]) < 0.99:
+            continue
+        by_lap = [[e for e in lap["events"] if e["id"] == name] for lap in laps]
+        clean = Counter()
+        gaps = Counter()
+        for events in by_lap:
+            clean.update({e["sign"] for e in events if not e["flags"]})
+            gaps.update({e["sign"] for e in events if e["flags"] == ["gap"]})
+        for events in by_lap:
+            for e in events:
+                sign = e["sign"]
+                if (
+                    not e["flags"]
+                    and clean[-sign] == 0
+                    and gaps[-sign] >= max(2, min_laps, clean[sign])
+                ):
+                    e["flags"].append("opposite_gap_conflict")
     selected = consensus(laps, min_laps)
     for i, r in enumerate(selected):
         g = gates[r["id"]]
         r["order"] = i + 1
         r["center"] = g["center"]
+        if "up" in g:
+            r["up"] = g["up"]
         r["normal"] = (vec(g["normal_axis"]) * r["sign"]).tolist()
         if r["votes"] == 1:
             r["flags"].append("single_observation")
