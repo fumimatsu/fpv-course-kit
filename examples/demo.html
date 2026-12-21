@@ -14,13 +14,17 @@ p{line-height:1.6;color:#b3c7d8;overflow-wrap:anywhere}#status{color:#ffc16f;fon
 #events button{display:grid;grid-template-columns:1fr auto auto;gap:12px;text-align:left;width:100%;margin-bottom:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #events button.warn,#warnings{color:#ffab98}input{flex:1;min-width:100px;accent-color:#5adbd3}output{font-variant-numeric:tabular-nums}
 @media(max-width:740px){main{display:block}canvas{height:48dvh}aside{max-height:none}footer{position:sticky;bottom:0}header,footer{padding:10px}button{font-size:13px}}
+#source{color:#ffcc79;font-weight:600;margin-bottom:8px}
+#lap{font-variant-numeric:tabular-nums;margin-top:8px;font-weight:650}
+#events button.done{background:#143c40;border-color:#389986}
+#events button.done span:first-child::before{content:"✓ ";color:#6ee7ce}
 </style>
 <header><strong>FPV Course Kit</strong><nav><button id="orbit">Orbit</button><button id="top">Top</button><button id="side">Side</button><button id="labels" aria-pressed="true">Labels</button></nav></header>
 <main><canvas aria-label="Course inspection. Drag to rotate and scroll to zoom."></canvas>
-<aside><div id="status"></div><p id="warnings"></p><h2>Expected crossings / 予定順</h2><p id="route"></p>
+<aside><div id="source" hidden>Synthetic flight / 模擬飛行</div><div id="status"></div><div id="lap"></div><p id="warnings"></p><h2>Expected crossings / 予定順</h2><p id="route"></p>
 <h2>Time · plane · edge margin</h2><div id="events"></div><p>通過行をクリックで時刻移動。ドラッグで回転、ホイールで拡大。矢印は規定の通過方向です。<br>Click a crossing to seek. Arrows show the required direction. Drag to rotate, scroll to zoom.</p>
 <p>Screening only. Contact checks use expanded boxes. The ground and launch pad are excluded.</p></aside></main>
-<footer><button id="play">Play</button><input aria-label="Flight time" type="range" step=".001"><output></output></footer>
+<footer><button id="play">Play</button><input aria-label="Flight time" type="range" step="any"><output></output></footer>
 <script>
 'use strict';
 const data={
@@ -473,7 +477,15 @@ const data={
     ],
     "warnings": [],
     "radius_m": 0.15,
-    "max_gap_s": 0.25
+    "max_gap_s": 0.25,
+    "laps": [
+      {
+        "start_s": 0.4,
+        "end_s": 2.9,
+        "time_s": 2.5
+      }
+    ],
+    "synthetic": true
   },
   "path": [
     [
@@ -596,6 +608,7 @@ const origin=bounds.map(([a,b])=>(a+b)/2), span=Math.max(1,Math.hypot(...bounds.
 let yaw=-.55,pitch=.52,zoom=1,show=true,drag=null,playing=false,last=0;
 const start=path.length?path[0][0]:0,end=path.length?path.at(-1)[0]:0;
 slider.min=start;slider.max=end;slider.value=start;slider.disabled=el('play').disabled=!path.length;
+el('source').hidden=!report.synthetic;
 el('status').className=report.status;el('status').textContent='Route check · '+report.status.toUpperCase();
 el('warnings').textContent=report.warnings.join(' / ');el('route').textContent=report.expected.join(' → ');
 for(const e of report.events){
@@ -606,7 +619,29 @@ for(const e of report.events){
  }
  b.onclick=()=>{stopPlay();slider.value=e.t;draw()};el('events').append(b);
 }
+function progress(t){
+ // Match the microsecond precision of the crossing report.
+ const reached=time=>time<=t+.0000005;
+ const buttons=el('events').children;
+ const clean=report.status==='pass';
+ report.events.forEach((e,i)=>buttons[i].classList.toggle('done',clean&&reached(e.t)));
+ const laps=report.laps;
+ if(!laps.length)return;
+ const index=laps.findIndex(lap=>!reached(lap.end_s));
+ let text;
+ if(index<0){
+  text='Finished / '+laps.length+'周完了 · '+laps.at(-1).time_s.toFixed(2)+' s';
+ }else if(!reached(laps[index].start_s)){
+  text='Waiting / 計時待ち';
+ }else{
+  const elapsed=Math.max(0,t-laps[index].start_s);
+  text='Lap '+(index+1)+' / '+laps.length+' · '+elapsed.toFixed(2)+' s';
+  if(index)text+=' · Last '+laps[index-1].time_s.toFixed(2)+' s';
+ }
+ el('lap').textContent=text;
+}
 function draw(){
+ progress(Number(slider.value));
  const W=canvas.clientWidth,H=canvas.clientHeight,ratio=Math.min(devicePixelRatio,2);
  canvas.width=W*ratio;canvas.height=H*ratio;ctx.scale(ratio,ratio);
  const k=zoom*.9*Math.min(W,H)/span,c=Math.cos(yaw),s=Math.sin(yaw),u=Math.sin(pitch),v=Math.cos(pitch);
