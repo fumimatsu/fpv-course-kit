@@ -5,6 +5,8 @@ description: Install Spirula locally, train and assess 3DGS from phone or 360 vi
 
 # Restore the course the pilot actually flew
 
+For DVR-guided gate selection read [the flight guide](../../../docs/dvr.md). Use dvr_path.py when registered poses exist and infer.py on aligned trajectories. Validate inferred passes against footage, paying attention to unsupported or conflicting pairs. Keep a separate uncorrected path for verification.
+
 For independent takes use pipeline.py run --takes, never pair them as lenses. Check one joined model and per-take coverage. If the operator wants automatic gates, read [gate review](../../../docs/gates.md), verify scale and frame, run detect.py and deliver the interactive review page. Distinguish candidate frames from confirmed timing passes. Preserve unresolved candidates for the pilot.
 
 Work from the repository root. Read [the field workflow](../../../docs/field.md) and [input contract](../../../docs/format.md) as needed. Check Python, numpy and Pillow first. Run the README demo once in a fresh directory on an unfamiliar machine.

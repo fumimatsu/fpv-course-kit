@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPV Course Kit · DVR review</title>
+<style>
+*{box-sizing:border-box}body{max-width:1380px;margin:auto;padding:18px;background:#0b1421;color:#ecf4fc;font:15px/1.45 system-ui}header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:22px}b{color:#74e5cb}main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:15px}aside,article{background:#122135;border:1px solid #2b3e54;border-radius:13px;padding:13px}button,input,select,.upload{color:inherit;background:#1f3349;border-radius:7px;border:1px solid #40546c;padding:7px 10px;font:inherit;max-width:100%}button,.upload,select{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover,.upload:hover{border-color:#71e2ce}button.active{color:#071a22;background:#7de6d3}small,p{color:#b7c9d9}#passlist{overflow:auto;max-height:74vh}#passlist button{display:block;width:100%;margin:4px 0;text-align:left;font-variant-numeric:tabular-nums}#flag{color:#ffc776;min-height:1.5em}#footage{background:#08111c;width:100%;aspect-ratio:16/9;max-height:390px}canvas{width:100%;background:#08111c}#picture{display:grid;grid-template-columns:55% 45%;align-items:center;background:#08111c;margin:10px 0}#file{width:100%}input[type=number]{width:84px}#info{margin:7px 0}#clip{max-width:100%}#status{font-size:14px}#save{margin-left:auto}#routeTitle{font-weight:700}details{margin:12px 0}#events{max-height:190px;overflow:auto}#events button{margin:3px} @media(max-width:780px){body{padding:9px}main{display:flex;flex-direction:column}aside,article{min-width:0}#passlist{max-height:150px}#picture{grid-template-columns:1fr}canvas{max-height:285px;object-fit:contain}}
+</style>
+<header><h1>FPV Course Kit　/　DVR review</h1><b id="count"></b></header>
+<main><aside><div id="routeTitle">Proposed passes</div><small>◆ Check evidence · ✓ reviewed</small><div id="passlist"></div></aside>
+<article>
+<nav><button id="prev">‹</button><b id="title"></b><button id="next">›</button><button id="flip">Reverse direction</button></nav>
+<div id="info"></div><div id="flag"></div>
+<div id="picture"><video id="footage" controls playsinline muted preload="metadata"></video><canvas id="plan" width="760" height="650"></canvas></div>
+<small>Top view · +Z up · orange arrow shows travel · lines between passes show order only</small>
+<p><select id="clip" aria-label="Observation"></select></p>
+<div class="row"><input id="file" type="file" accept="video/*,.mp4,.mov,.webm" aria-label="Choose local DVR video"></div>
+<p id="status">Choose a local video with the same time origin as the selected trajectory. No upload.</p>
+<nav><button id="seek">At crossing</button><button id="play">Replay ±1 s</button><label>Video offset (s) <input type="number" id="offset" value="0" step=".01"></label></nav>
+<hr><nav><button id="accept">Confirm</button><button id="drop">Exclude</button><button id="up">Move up</button><button id="down">Move down</button><button id="save">Save reviewed passes</button></nav>
+<small>Only confirmed passes are exported. Verify clear dimensions separately. Edits reset when you close the page.</small>
+<details><summary>Other crossings and uncertainty</summary><p id="notes"></p><div id="events"></div><small>Click to inspect. Inserting a pass requires separate confirmation.</small></details>
+</article></main>
+<script>
+const {report,meta}=/*ROUTE*/null
+const $=id=>document.getElementById(id),gates=new Map(meta.candidates.map(x=>[x.id,x])),rows=report.passes.slice()
+const v=$('footage'),sel=$('clip'),clips=new Map(),offsets=new Map()
+let index=0,other=null,source=null,end=null
+const current=()=>other||rows[index]
+const evidence=()=>{const r=current();if(!r)return;const lap=+sel.value;return {t:r.times[lap],name:report.laps[lap].clip}}
+function seek(play=false){
+ const a=evidence();if(!a||source!==a.name||!v.src)return
+ if(v.readyState<1){$('status').textContent='Loading…';return}
+ const t=a.t+Number($('offset').value)
+ if(!Number.isFinite(t)||t<0||t>v.duration){v.pause();$('status').textContent='Outside this video. Check clip and offset.';return}
+ v.pause();end=play?t+1:null;v.currentTime=Math.max(0,t-(play?1:0))
+ $('status').textContent=clips.get(a.name).name+' · '+t.toFixed(3)+' s'
+ if(play)v.play().catch(()=>{$('status').textContent='Playback unavailable'})
+}
+function attach(){
+ v.pause();end=null
+ const a=evidence()
+ source=a?.name
+ const file=clips.get(source)
+ $('offset').value=offsets.get(source)||0
+ $('seek').disabled=$('play').disabled=!file
+ if(!file){v.removeAttribute('src');v.load();$('status').textContent=a?'Select the local video for '+source:'No pass selected';return}
+ if(v.src!==file.url){v.src=file.url;$('status').textContent='Loading…'}else seek()
+}
+v.onloadedmetadata=()=>seek()
+v.ontimeupdate=()=>{if(end!=null&&v.currentTime>=end){v.pause();end=null}}
+v.onerror=()=>{if(v.src)$('status').textContent='Cannot read this clip. Try an H.264 MP4.'}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f||!source)return;const old=clips.get(source);if(old)URL.revokeObjectURL(old.url);clips.set(source,{url:URL.createObjectURL(f),name:f.name});e.target.value='';attach()}
+sel.onchange=attach
+$('seek').onclick=()=>seek()
+$('play').onclick=()=>seek(true)
+$('offset').onchange=()=>{offsets.set(source,Number($('offset').value));seek()}
+function map(){
+ const ctx=$('plan').getContext('2d'),all=[...gates.values()]
+ const xx=all.map(g=>g.center[0]),zz=all.map(g=>g.center[2])
+ const x0=Math.min(...xx),z1=Math.max(...zz)
+ const s=Math.min(650/Math.max(1,Math.max(...xx)-x0),540/Math.max(1,z1-Math.min(...zz)))
+ const xy=g=>[55+(g.center[0]-x0)*s,55+(z1-g.center[2])*s]
+ ctx.clearRect(0,0,760,650);ctx.beginPath()
+ for(const r of rows)ctx.lineTo(...xy(r))
+ ctx.lineWidth=2;ctx.strokeStyle='#394867';ctx.stroke()
+ for(const r of [...all,...rows]){
+ const g=gates.get(r.id),[x,y]=xy(g),[a,,b]=g.normal_axis,d=g.post_span_m*s/2
+ ctx.beginPath();ctx.moveTo(x-b*d,y-a*d);ctx.lineTo(x+b*d,y+a*d)
+ ctx.lineWidth=r.times?6:3;ctx.strokeStyle=r.times?'#67e1d4':'#425673';ctx.stroke()
+ }
+ const r=current();if(!r)return
+ const [x,y]=xy(r),n=r.normal
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(-n[2],n[0]));ctx.strokeStyle='#ffb252';ctx.lineWidth=6
+ ctx.beginPath();ctx.arc(0,0,23,0,2*Math.PI);ctx.stroke();ctx.beginPath();ctx.moveTo(-40,0);ctx.lineTo(46,0);ctx.lineTo(31,-12);ctx.moveTo(46,0);ctx.lineTo(31,12);ctx.stroke();ctx.restore()
+}
+function draw(){
+ $('passlist').replaceChildren()
+ rows.forEach((r,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'　'+r.id+'　'+r.votes+'/'+report.laps.length+'　'+(r.ok?'✓':r.flags.length?'◆':'');b.className=i===index&&!other?'active':'';b.onclick=()=>choose(i);$('passlist').append(b)})
+ $('count').textContent=rows.length+' passes · '+report.candidate_count+' candidates · '+rows.filter(r=>r.ok).length+' confirmed'
+ const r=current()
+ for(const k of ['prev','next','flip','drop','up','down','accept','file'])$(k).disabled=!r
+ $('save').disabled=!rows.some(x=>x.ok)
+ $('up').disabled=other||index<1;$('down').disabled=other||index>=rows.length-1
+ $('title').textContent=r?(other?'Inspect ':String(index+1)+' / ')+r.id:'No consensus'
+ $('flag').textContent=r?r.flags.join(' · '):'Review gaps and candidate matching.'
+ $('info').textContent=r?'XYZ '+r.center.map(x=>x.toFixed(2)).join(', ')+' m · normal '+r.normal.map(x=>x.toFixed(2)).join(', '):''
+ $('accept').textContent=other?'Insert after selection':r?.ok?'Unconfirm':'Confirm'
+ $('drop').textContent=other?'Cancel':'Exclude'
+ sel.replaceChildren()
+ if(r)for(const [i,t] of Object.entries(r.times))sel.add(new Option('Lap '+(+i+1)+' · '+report.laps[i].clip+' · '+t.toFixed(3)+' s',i))
+ attach();map()
+}
+function choose(i){other=null;index=Math.min(Math.max(i,0),Math.max(rows.length-1,0));draw();const active=document.querySelector('.active');if(active){const p=$('passlist');p.scrollTop=active.offsetTop-p.firstChild.offsetTop-50}}
+$('prev').onclick=()=>choose(index-1);$('next').onclick=()=>choose(index+1)
+$('flip').onclick=()=>{const r=current();r.sign*=-1;r.normal=r.normal.map(v=>-v);r.ok=false;draw()}
+$('accept').onclick=()=>{if(other){const i=Math.min(rows.length,index+1);rows.splice(i,0,other);choose(i)}else{rows[index].ok=!rows[index].ok;draw()}}
+$('drop').onclick=()=>{if(!other)rows.splice(index,1);choose(index)}
+function move(d){const [r]=rows.splice(index,1);rows.splice(index+d,0,r);choose(index+d)}
+$('up').onclick=()=>move(-1);$('down').onclick=()=>move(1)
+$('save').onclick=()=>{
+ const passes=rows.filter(r=>r.ok).map((r,i)=>({order:i+1,id:r.id,normal:r.normal,center:r.center,times:r.times}))
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({passes},null,2)],{type:'application/json'}));a.download='reviewed-passes.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('notes').textContent=report.laps.map((lap,i)=>'Lap '+(i+1)+' · '+lap.gaps.length+' gaps or jumps').join(' / ')
+for(const [i,lap] of report.laps.entries())for(const e of lap.events){
+ if(!e.flags.length&&rows.some(r=>r.id===e.id&&r.times[i]===e.t))continue
+ const b=document.createElement('button');b.textContent='L'+(i+1)+' '+e.id+' '+e.t.toFixed(2)+'s '+(e.flags.join(', ')||'low support')
+ b.onclick=()=>{const g=gates.get(e.id);other={id:e.id,center:g.center,normal:g.normal_axis.map(x=>x*e.sign),sign:e.sign,times:{[i]:e.t},votes:1,flags:[...e.flags,'manual_review']};draw()}
+ $('events').append(b)
+}
+draw()
+</script></html>
