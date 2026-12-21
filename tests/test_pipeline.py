@@ -59,6 +59,42 @@ class Adapter(unittest.TestCase):
         self.assertIn("opencv", self.calls[-1])
         self.assertTrue((self.root / "capture.jpg").is_file())
 
+    def test_separate_takes(self):
+        a = SimpleNamespace(
+            takes=self.files,
+            video=None,
+            projection=None,
+            imu=False,
+            skip=15,
+            start=0,
+            end=20,
+            stage="smoke",
+            masks=None,
+            rotate=0,
+            ffmpeg=None,
+        )
+
+        def run(*args):
+            self.fake(*args)
+            if args[1] == "extract1":
+                folder = args[7]
+                for f in folder.glob("*.jpg"):
+                    f.rename(f.with_name("alt" + f.name))
+
+        with patch.object(p, "execute", run):
+            ds = p.extract(a, self.root, "exe")
+        self.assertEqual(self.calls[-1].count("--sequence"), 2)
+        self.assertIn("folder", self.calls[-1])
+        self.assertNotIn("--manifest", self.calls[-1])
+        self.assertEqual(
+            json.loads((ds / "capture.json").read_text())["takes"],
+            ["take000", "take001"],
+        )
+        self.assertTrue((ds / "images/take001/alt0001.jpg").is_file())
+        a.takes = [self.files[0]] * 2
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            p.extract(a, self.root, "exe")
+
     def test_pano(self):
         self.size = (32, 16)
         self.extract("equirect")
@@ -109,6 +145,30 @@ class Adapter(unittest.TestCase):
             p.train(SimpleNamespace(), self.root, "exe", ds)
         (sparse / "images.bin").write_bytes(data[:-1])
         with self.assertRaises(struct.error):
+            p.registration(ds)
+
+    def test_joint_model_requires_each_take(self):
+        ds = self.root / "data"
+        sparse = ds / "sparse/0"
+        sparse.mkdir(parents=True)
+        names = []
+        for take, total, registered in (("take000", 100, 100), ("take001", 20, 18)):
+            folder = ds / "images" / take
+            folder.mkdir(parents=True)
+            for i in range(total):
+                (folder / f"{i}.jpg").touch()
+                if i < registered:
+                    names.append(f"{take}/{i}.jpg")
+        (sparse / "images.bin").write_bytes(
+            struct.pack("<Q", len(names))
+            + b"".join(bytes(64) + name.encode() + bytes(9) for name in names)
+        )
+        self.assertEqual(p.registration(ds)["views"]["take001"]["fraction"], 0.9)
+        with self.assertRaisesRegex(ValueError, "95%"):
+            p.train(SimpleNamespace(), self.root, "exe", ds)
+        (ds / "sparse/1").mkdir()
+        (ds / "sparse/1/images.bin").touch()
+        with self.assertRaisesRegex(ValueError, "split"):
             p.registration(ds)
 
     def test_assessment(self):

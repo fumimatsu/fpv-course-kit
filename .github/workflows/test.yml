@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements-gates.txt
       - run: python -m unittest discover -s tests -v
       - run: python course.py build examples/course.json --path examples/flight.csv --out build/demo
       - run: node tests/viewer.mjs build/demo/index.html

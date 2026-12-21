@@ -8,7 +8,7 @@ Codex、Claude Code、Gemini CLIなどでこのフォルダを開き、[README�
 
 - スマホ1台で始められます。横向き・同じレンズとズームで、ゲートを斜め左右から眺めつつ歩きます。前後両面と支柱の根元、上部、折り返しの上下を押さえ、最後に出発点をもう一度写します。定点から向きを変えるだけでは奥行きの手掛かりが不足します。
 - 明るく人の少ない時間に撮ります。撮影中のレンズ切替、デジタルズーム、強い手ぶれ補正、可変クロップを避けます。別の2か所で距離を測り、1つは検証用に控えます。DVRは進行方向の確認用にも残します。
-- Walk around both sides of gates, close the loop, keep one fixed lens and measure two independent baselines. A stationary pan has insufficient parallax. One run uses one continuous take or a synchronized pair. Do not pass two successive phone clips as a rig.
+- Walk around both sides of gates, close the loop, keep one fixed lens per take and measure two independent baselines. A stationary pan has insufficient parallax. Use --takes for independent phone clips and --video for a single video or a synchronized lens pair.
 
 ## 2. 導入 / Setup
 
@@ -46,6 +46,17 @@ python pipeline.py run --video private/wide.mp4 --projection fisheye --out build
 - 通常のiPhone MOVは1本でOK。縦向きは抽出結果を確認し、必要時だけ --rotate 90 / 180 / 270 を指定。2:1の通常画角なら明示的に --projection normal を使います。
 - Insta360、DJI、GoProなどは、メーカー側で全天球の正距円筒図法に変換した2:1動画が共通の入口です。VR180、リフレーム済みの平面動画、魚眼が横に2個並ぶ映像は別形式です。縦横比だけで投影は決まりません。単一の独自生ファイルを無理に通常映像として処理しません。GoPro MAXの直接変換と単眼魚眼は実機未検証です。
 - For a pair check simultaneous motion manually. Equal dimensions, rates and frame IDs cannot prove synchronization. A one-frame duration difference is clipped to overlap. Use --imu only with supported telemetry. Check capture.jpg for orientation and scene identity. Optional --masks DIR expects grayscale PNGs matching every extracted JPEG stem and size, black for excluded regions, white for valid pixels. Use DIR/cam0/clip and DIR/cam1/clip for paired material. Prepare masks on a separate run, then repeat into a new folder. Do not reuse a different rig's mask.
+
+### 複数の通常動画 / Independent takes
+
+```sh
+python pipeline.py run --takes private/a.mov private/b.mov private/c.mov --skip 20 --out build/takes-test
+python pipeline.py run --takes private/a.mov private/b.mov private/c.mov --skip 20 --stage pilot --out build/takes
+```
+
+同じ設営を別々に撮った通常動画を2本以上指定します。動画をつなぐには、異なるテイク間にも同じ静止物が複数写っている必要があります。短いテストでは共通の目印がある部分を選びます。冒頭だけに共通部分がない場合は、試験用の短い動画を別途切り出してください。実行後は capture.jpg、takes.json、registration.json で撮影区間ごとに確認してください。個別マスクは take000/、take001/ の順です。
+
+Each take gets a separate camera calibration and sequence in a joint SfM run. Times and stride apply to every take, so sampling density varies with frame rate. Smoke samples up to 25 s per take by default. Use overlapping segments to test, and check the full data again before accepting the result. Disconnected reconstructions and any take below 95% stop training. Matching an entire course in one model still needs visual verification against repeated gates. For previously processed multi-take data, reuse the pilot data directory with --dataset. [Detect and review gate candidates](gates.md) after training and scale calibration.
 
 ## 4. 判定と再試行 / Review before spending GPU time
 

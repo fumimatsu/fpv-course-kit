@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPV Course Kit · Gate review</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:20px;max-width:1450px;background:#0b1320;color:#e4edf4;font:15px/1.45 system-ui}header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:21px}small,p{color:#afc1d2}main{display:grid;grid-template-columns:minmax(0,1fr) 355px;gap:16px}article,aside{background:#101e2f;border:1px solid #29394e;border-radius:14px;padding:12px;align-self:start}#map{position:relative}#map img,canvas{display:block;width:100%;border-radius:8px}#map svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}select,input,button{background:#203247;color:inherit;font:inherit;border:1px solid #425467;padding:7px;border-radius:6px}button,select{cursor:pointer}button:hover{border-color:#76ead2}button:disabled{opacity:.4;cursor:default}select{flex:1}input{width:90px}strong,#info{color:#7fe8d5}#add{background:#82e5cd;color:#0e2130;font-weight:bold}ol{max-height:140px;overflow:auto}#section{background:#091421;margin:10px 0}label{display:grid;gap:3px}aside p{margin:8px 0}#message{color:#ffd486} @media(max-width:840px){main{grid-template-columns:1fr}body{padding:10px}}
+</style>
+<header><h1>FPV Course Kit　/　Gate review</h1><strong id="count"></strong></header>
+<main><article><div id="map"><img src="data:image/png;base64,MAP_BASE64" alt="Top-down XZ map"><svg viewBox="0 0 1400 1200" aria-label="Select the nearest candidate"><circle id="marker" r="27" fill="#fbb54d33" stroke="#ffba54" stroke-width="4"/><path id="arrow" stroke="#ffba54" stroke-width="6" fill="none"/></svg></div>
+<p>Click near a frame to select it. Click again to cycle through stacked levels. The orange arrow is the proposed travel direction. Check against DVR.</p></article>
+<aside><nav><button id="prev" aria-label="Previous">‹</button><select id="list" aria-label="Candidate"></select><button id="next" aria-label="Next">›</button></nav>
+<p id="info"></p><canvas width="640" height="404" id="section"></canvas><small>Frame slice ±35 cm · dashed box uses the assumed height. The arrow starts with an arbitrary sign.</small>
+<p class="row"><button id="flip">Reverse</button><span id="angle"></span></p>
+<div class="row"><label>Clear W (m)<input id="width" type="number" min="0.01" step=".01"></label><label>Clear H (m)<input id="height" type="number" min="0.01" step=".01"></label><button id="add">Add pass</button></div>
+<p id="message" role="status"></p>
+<small>Add confirmed openings in flight order. Check centre, dimensions and conflicts before building.</small>
+<ol id="route"></ol><nav><button id="undo">Undo</button><button id="save">Export gate list</button></nav>
+</aside></main>
+<script>
+const {meta,views}=/*MODEL*/null
+const el=id=>document.getElementById(id), gates=meta.candidates,route=[],list=el('list')
+let current=0,sign=1
+function refresh(){
+ el('route').replaceChildren(...route.map(g=>{const li=document.createElement('li');li.textContent=g.id+' · '+g.source+' '+g.direction+' · '+g.opening.join(' × ');return li}))
+ el('undo').disabled=el('save').disabled=!route.length
+}
+function draw(){
+ const g=gates[current],v=views[current],n=g.normal_axis
+ list.selectedIndex=current
+ const [x,y]=v.uv,dx=n[0]*sign,dy=-n[2]*sign
+ el('marker').setAttribute('cx',x);el('marker').setAttribute('cy',y)
+ el('arrow').setAttribute('d','M-46 0H52M37 -13L52 0L37 13')
+ el('arrow').setAttribute('transform','translate('+x+' '+y+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')')
+ el('info').textContent='XYZ '+g.center.map(t=>t.toFixed(2)).join(' / ')+' m · span '+g.post_span_m.toFixed(2)+' m'
+ el('angle').textContent='Normal '+n.map(t=>(sign*t).toFixed(2)).join(', ')
+ const ctx=el('section').getContext('2d'),s=Math.min(370/g.post_span_m,240/meta.height)
+ ctx.clearRect(0,0,640,404);ctx.fillStyle='#78e5cb'
+ for(const [a,b] of v.section)ctx.fillRect(320+sign*s*a/100,202-s*b/100,4,4)
+ ctx.strokeStyle='#ffc270';ctx.lineWidth=2;ctx.setLineDash([8,6]);ctx.strokeRect(320-g.post_span_m*s/2,202-meta.height*s/2,g.post_span_m*s,meta.height*s)
+}
+function select(i){current=(i+gates.length)%gates.length;sign=1;el('message').textContent='';draw()}
+el('count').textContent=gates.length+' candidates · review required'
+refresh()
+if(!gates.length){document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);el('marker').style.display='none';el('message').textContent='No candidates. Check scale, ground, height and capture coverage.'}
+else{
+ gates.forEach(g=>list.add(new Option(g.id+' · '+g.center[1].toFixed(2)+' m · '+g.score.toFixed(1)+'/24')))
+ list.onchange=()=>select(list.selectedIndex)
+ el('prev').onclick=()=>select(current-1);el('next').onclick=()=>select(current+1)
+ el('flip').onclick=()=>{sign*=-1;draw()}
+ el('map').onclick=e=>{
+ const box=el('map').getBoundingClientRect(),x=(e.clientX-box.left)*1400/box.width,y=(e.clientY-box.top)*1200/box.height
+ const near=views.map((v,i)=>[Math.hypot(x-v.uv[0],y-v.uv[1]),i]).sort((a,b)=>a[0]-b[0])
+ const ids=near.filter(a=>a[0]<near[0][0]+10).map(a=>a[1])
+ select(ids[(ids.indexOf(current)+1)%ids.length])
+ }
+ el('add').onclick=()=>{
+ const g=gates[current],opening=[el('width').valueAsNumber,el('height').valueAsNumber]
+ if(!opening.every(t=>t>0&&Number.isFinite(t))||opening[0]>g.post_span_m||opening[1]>meta.height){el('message').textContent='Check the measured clear dimensions against span and height.';return}
+ const id='G'+String(route.length+1).padStart(3,'0')
+ route.push({id,kind:'plane',center:g.center,normal:g.normal_axis.map(t=>sign*t),opening,source:g.id,direction:sign>0?'+':'−'})
+ el('message').textContent=id+' added';refresh();el('route').scrollTop=el('route').scrollHeight
+ }
+ el('undo').onclick=()=>{route.pop();el('message').textContent='';refresh()}
+ el('save').onclick=()=>{
+ const a=document.createElement('a')
+ a.download='reviewed-gates.json'
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({gates:route.map(({source,direction,...g})=>g),sources:route.map(r=>r.source)},null,2)],{type:'application/json'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+ select(0)
+}
+</script></html>

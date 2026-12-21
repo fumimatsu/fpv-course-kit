@@ -12,6 +12,10 @@ Local tools and a Codex skill for reconstructing FPV race courses. [English quic
 | ゲート・旗・構造物の配置 | 標準部品用の中間JSONと、回転・上面・側面表示付き3Dプレビューを生成 |
 | 同じ座標系の飛行軌跡CSV | 通過順、逆走、開口の余裕、接触候補、時刻の欠損を検査 |
 | iPhoneなどの通常動画、2:1全天球動画、同期した魚眼ペア | [Spirulaの導入・撮影・3DGS学習・評価](docs/video.md)を共通CLIで実行。DVRは通過方向の照合にも利用 |
+| 同一会場の複数の通常動画 | `--takes` で撮影ごとの画角を推定し、一つの座標系に統合 |
+| 上方向と縮尺の分かる点群 | [ゲート候補の検出・順序と方向の確認](docs/gates.md)。別途SciPyを使用 |
+
+> private/ のスマホ動画は同じコースを別々に歩いたものです。--takes で統合して、各動画の登録率と撮影範囲を確認してください。実測した縮尺とゲートの寸法を使って候補を検出し、DVRで順序と向きを確認できるようにしてください。
 
 ## 動画から始める / Start with video
 
@@ -62,6 +66,6 @@ To measure a real course, see [input formats and examples](docs/format.md). The 
 
 ## Status & license
 
-Early preview. Includes an adapter for separately installed Spirula Studio, offline geometric review, an experimental VelociDrone stock-part layout writer and a repository skill. No automatic gate detector, playable track importer or simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI. MIT covers the Kit's own code and instructions. External software retains its own terms.
+Early preview. Includes a Spirula Studio adapter for single and multi-take surveys, experimental [gate detection and review](docs/gates.md), an experimental VelociDrone stock-part layout writer and a repository skill. No playable track importer or simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI. MIT covers the Kit's own code and instructions. External software retains its own terms.
 
 [MIT](LICENSE) applies to this kit and its synthetic fixtures. Third-party applications, user footage and dependencies retain their own terms.

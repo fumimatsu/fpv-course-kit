@@ -225,15 +225,23 @@ def inspect(exe, files):
 
 def extract(a, out, exe):
     ds = out / "data"
-    sources = [p.resolve(strict=True) for p in a.video]
+    takes = getattr(a, "takes", None)
+    sources = [p.resolve(strict=True) for p in (takes or a.video)]
     require(
-        1 <= len(sources) <= 2 and len(set(sources)) == len(sources),
-        "Supply one video or two distinct synchronized lenses",
+        (len(sources) >= 2 if takes else 1 <= len(sources) <= 2)
+        and len(set(sources)) == len(sources),
+        "Supply distinct files: --takes needs at least two, --video accepts one or a synchronized pair",
     )
-    projection = a.projection or ("dual" if len(sources) == 2 else "normal")
+    if takes:
+        require(
+            a.projection in (None, "normal"), "--takes expects conventional phone video"
+        )
+    projection = a.projection or (
+        "dual" if len(sources) == 2 and not takes else "normal"
+    )
     dual = projection == "dual"
     require(
-        dual == (len(sources) == 2),
+        dual == (len(sources) == 2 and not takes),
         "Dual requires exactly two lens files, all other modes one",
     )
     if any(p.suffix.lower() in (".360", ".insv", ".osv") for p in sources) and not dual:
@@ -268,6 +276,9 @@ def extract(a, out, exe):
     require(a.stage != "smoke" or end - a.start <= 30, "Smoke clips must be <=30 s")
     cams = ["cam0", "cam1"]
     folders = [c + "/clip" for c in cams] if dual else ["."]
+    if takes:
+        folders = [f"take{i:03}" for i in range(len(sources))]
+        save(out / "takes.json", dict(zip(folders, map(str, sources))))
     sets = []
     for i, (src, folder) in enumerate(zip(sources, folders)):
         dest = ds / "images" / folder
@@ -325,12 +336,13 @@ def extract(a, out, exe):
                 target = ds / "masks" / folder / srcmask.name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(srcmask, target)
-    require(sets[0] == sets[-1], "Lens frame IDs differ")
+    if dual:
+        require(sets[0] == sets[-1], "Lens frame IDs differ")
     from PIL import ImageDraw
 
-    ordered = sorted(sets[0])
     sheet = Image.new("RGB", (1200, 200 * len(folders)), "#172036")
     for row, folder in enumerate(folders):
+        ordered = sorted(sets[row])
         for col in range(4):
             stem = ordered[round((len(ordered) - 1) * col / 3)]
             with Image.open(ds / "images" / folder / (stem + ".jpg")) as image:
@@ -371,6 +383,9 @@ def extract(a, out, exe):
             ]
         save(ds / "manifest.json", manifest)
         mode = ["--manifest", ds / "manifest.json"]
+    elif takes:
+        mode = [x for folder in folders for x in ("--sequence", folder)]
+        mode.extend(["--camera-mode", "folder", "--camera-model", "opencv"])
     else:
         mode = [
             "--sequence",
@@ -382,7 +397,10 @@ def extract(a, out, exe):
             if projection == "fisheye"
             else "opencv",
         ]
-    save(ds / "capture.json", {"projection": projection})
+    save(
+        ds / "capture.json",
+        {"projection": projection, "takes": folders if takes else []},
+    )
     execute(
         out,
         "sfm",
@@ -584,6 +602,12 @@ def main():
         parser.add_argument("--min-ssim", type=float)
     source = run.add_mutually_exclusive_group(required=True)
     source.add_argument("--video", type=Path, nargs="+")
+    source.add_argument(
+        "--takes",
+        type=Path,
+        nargs="+",
+        help="Two or more overlapping normal videos with independent camera calibration",
+    )
     source.add_argument(
         "--dataset",
         type=Path,
