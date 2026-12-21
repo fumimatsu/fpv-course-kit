@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPV Course Kit · Model survey</title>
+<style>
+body{background:#091420;color:#dcedfa;font:15px/1.55 system-ui;margin:0 auto;padding:2rem;max-width:1380px}h1{margin:0;font-size:26px}h2{font-size:16px;color:#72e7df;margin-bottom:4px}small{color:#a6bed0}main{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:28px}canvas{width:100%;cursor:crosshair;outline:1px solid #355364;display:block;margin-top:12px}aside{padding:20px;background:#142739;border-radius:12px;align-self:start;position:sticky;top:10px}input,select,button{background:#091a29;color:white;font:inherit;border:1px solid #547286;border-radius:5px;padding:6px;max-width:100%;box-sizing:border-box}input{width:100%}label{display:block;margin:12px 0 4px}button{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffda85;user-select:all} @media(max-width:800px){main{display:block}aside{margin-top:20px}body{padding:1rem}}
+</style>
+<h1>FPV Course Kit · Model survey</h1><small id="info"></small>
+<main><section>
+<h2>01　Top · X → Z ↑</h2>同じ高さの基準点を2つ選択 / Click two landmarks at equal elevation.
+<canvas id="plan"></canvas>
+<h2>02　Side · X → Y ↑</h2>地面をクリック / Click the ground line.
+<canvas id="side"></canvas></section>
+<aside><select id="frame" aria-label="Up axis"><option value="">上方向を選択 / Up axis</option><option value="y-up">+Y</option><option value="spirula">−Y · Spirula</option><option value="z-up">+Z</option></select>
+<p id="status"></p>
+<label for="distance">基準点間の実測距離 / Distance (m)</label><input id="distance" type="number" min="0" step="any">
+<label for="scale">または既知の倍率 / Metres per unit</label><input id="scale" type="number" step="any" min="0">
+<label for="level">地面 / Ground Y (oriented units)</label><input id="level" type="number" step="any">
+<h2>03　CLI options</h2><pre id="args"></pre>
+<small>plan.py / detect.py に追加。別の既知距離と上下を確認してください。<br>Check another distance before accepting. A tilted floor requires alignment.</small></aside></main>
+<script>
+const model=MODEL_DATA;
+const el=id=>document.getElementById(id);
+el('info').textContent=model.vertices.toLocaleString()+' vertices · '+(model.gaussian_fields?'Gaussian attributes':'XYZ survey')+' · point density · sample 1/'+model.stride+' · central 99% per axis';
+let pts=[],views,images;
+function update(){
+ const d=pts.length===2?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1])*views[0].step:0;
+ const s=el('scale').value!==''?Number(el('scale').value):Number(el('distance').value)/d;
+ const g=el('level').value;
+ el('status').textContent='A–B　'+(d?d.toPrecision(6)+' units':pts.length+' / 2');
+ el('args').textContent=views&&s>0&&g!==''&&Number.isFinite(s)&&Number.isFinite(s*Number(g))?'--frame '+el('frame').value+' --meters-per-unit '+Number(s.toPrecision(10))+' --ground '+Number((s*Number(g)).toPrecision(10)):'向き・倍率・地面を指定 / Set axis, scale and ground';
+ if(!views)return;
+ ['plan','side'].forEach((id,i)=>{
+ const c=el(id),ctx=c.getContext('2d'),img=images[i];
+ if(!img.naturalWidth)return;
+ c.width=img.naturalWidth;c.height=img.naturalHeight;ctx.drawImage(img,0,0);
+ ctx.lineWidth=3;ctx.strokeStyle='#ffbb47';ctx.beginPath();
+ if(!i){for(const [x,y] of pts){ctx.lineTo(x,y);ctx.fillStyle='#ffbb47';ctx.fillRect(x-5,y-5,10,10)}}
+ else if(g!==''){const y=(views[1].top-g)/views[1].step;ctx.moveTo(0,y);ctx.lineTo(c.width,y)}
+ ctx.stroke();
+ });
+}
+el('frame').onchange=()=>{
+ pts=[];views=model.views[el('frame').value];el('level').value='';el('distance').value='';
+ images=['plan','side'].map((id,i)=>{
+ const c=el(id),img=new Image(); c.width=300;
+ if(views){img.onload=update;img.src=views[i].file}
+ c.onclick=e=>{
+ if(!views||!img.naturalWidth)return;
+ const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width-.5,y=(e.clientY-b.top)*c.height/b.height-.5;
+ if(i)el('level').value=Number((views[i].top-y*views[i].step).toPrecision(9));
+ else {if(pts.length===2){pts=[];el('distance').value=''}pts.push([x,y])}
+ update()};
+ return img});
+ update()};
+for(const id of ['level','scale','distance'])el(id).oninput=()=>{if(id!=='level')el(id==='scale'?'distance':'scale').value='';update()};
+el('frame').value='';el('frame').onchange();
+</script></html>

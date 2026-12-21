@@ -3,6 +3,18 @@
 **現地のゲートを測り、飛行ラインと重ねて、通過方向の間違いを見つける。**
 Local tools and a Codex skill for reconstructing FPV race courses. [English quick start](#english-quick-start) · [Field guide](docs/field.md) · [Format](docs/format.md)
 
+## すでに3DGSをお持ちの方 / Start with a trained model
+
+**元動画・Spirula・再学習は不要です。** Python環境を用意したら、標準のバイナリPLYから[向きと実寸を確認](docs/existing.md)できます。Already have a PLY? Skip training and open the local survey page.
+
+```sh
+python existing.py private/course.ply --out build/survey
+```
+
+`build/survey/index.html` を開きます。AIに任せる場合は以下を使えます。
+
+> private/course.ply は学習済みです。再学習せず、上方向と地面、縮尺を確認し、ゲート候補を出してください。実寸と通過順に根拠がなければ未確定のまま見せてください。ゲームへの登録はまだ不要です。
+
 撮影は360度カメラを推奨します。スマホ単独での復元は検証中です。出来上がったコースは下の「VelociDroneで飛ばす」から確認できます。
 
 このリポジトリを開くと、Codexが手元の資料を調べ、測量やコース作成を進められます。付属の架空コースでは、上を越えて反転し、同じ位置の下段を逆向きに抜けるラインを検査できます。ゲーム、GPU、外部APIキーはデモに不要です。

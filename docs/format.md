@@ -3,6 +3,8 @@
 Units after calibration are metres, seconds and degrees. XYZ, Y up. The default front is +Z, right +X. All examples are synthetic and use UTF-8. Each CLI run requires a **new** output folder.
 
 ## 1 · Optional point-cloud inspection
+For a [trained model](existing.md) use existing.py first. Optional plan.py and detect.py parameters are shared. The aligned coordinates are (x,y,z) for y-up, (x,-y,-z) for spirula and (x,z,-y) for z-up. Multiply by --meters-per-unit and then subtract --ground from the new Y. With calibration, bounds and clicks are in aligned metres. Without calibration they remain in source units.
+
 ```sh
 python plan.py private/course.ply --bounds -55 55 -1 4 -50 50 --pixels 1600 --out build/map
 ```

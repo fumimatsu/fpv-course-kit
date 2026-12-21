@@ -54,7 +54,26 @@ def vertices(path):
         return np.memmap(path, dtype=dtype, mode="r", offset=f.tell(), shape=(count,))
 
 
-def render(path, bounds, pixels):
+FRAMES = {
+    "y-up": ((0, 1, 2), (1, 1, 1)),
+    "spirula": ((0, 1, 2), (1, -1, -1)),
+    "z-up": ((0, 2, 1), (1, 1, -1)),
+}
+
+
+def aligned(v, frame="y-up", scale=1.0, ground=0.0):
+    require(
+        frame in FRAMES and np.isfinite([scale, ground]).all() and scale > 0,
+        "invalid coordinate transform",
+    )
+    order, sign = FRAMES[frame]
+    p = np.column_stack([v["xyz"[i]] for i in order]).astype(float)
+    p *= np.asarray(sign) * scale
+    p[:, 1] -= ground
+    return p
+
+
+def render(path, bounds, pixels, frame="y-up", meters=1.0, ground=0.0):
     x0, x1, y0, y1, z0, z1 = bounds
     require(
         np.isfinite(bounds).all() and x0 < x1 and y0 < y1 and z0 < z1, "invalid bounds"
@@ -69,18 +88,19 @@ def render(path, bounds, pixels):
     names = set(pts.dtype.names)
     for offset in range(0, len(pts), 250000):
         p = pts[offset : offset + 250000]
-        x, y, z = [p[k] for k in "xyz"]
+        x, y, z = aligned(p, frame, meters, ground).T
         keep = (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1) & (z >= z0) & (z <= z1)
         if "opacity" in names:
             keep &= p["opacity"] >= -3
         p = p[keep]
         if not len(p):
             continue
-        col = np.rint((p["x"].astype(float) - x0) * scale).astype(int)
-        row = np.rint((z1 - p["z"].astype(float)) * scale).astype(int)
+        x, y, z = x[keep], y[keep], z[keep]
+        col = np.rint((x - x0) * scale).astype(int)
+        row = np.rint((z1 - z) * scale).astype(int)
         idx = row * width + col
-        np.maximum.at(peak, idx, p["y"])
-        top = p["y"] == peak[idx]
+        np.maximum.at(peak, idx, y)
+        top = y == peak[idx]
         p = p[top]
         if {"f_dc_0", "f_dc_1", "f_dc_2"} <= names:
             color = (
@@ -91,7 +111,7 @@ def render(path, bounds, pixels):
             color = np.column_stack([p[k] for k in ("red", "green", "blue")])
         else:
             color = np.array([65, 200, 225]) * (
-                0.35 + 0.65 * (p["y"][:, None] - y0) / (y1 - y0)
+                0.35 + 0.65 * (y[top, None] - y0) / (y1 - y0)
             )
         rgb[idx[top]] = np.clip(color, 0, 255)
     require(np.isfinite(peak).any(), "no visible points in bounds")
@@ -114,9 +134,13 @@ def main():
     )
     cli.add_argument("--pixels", type=int, default=1600)
     cli.add_argument("--out", type=Path, required=True)
+    cli.add_argument("--frame", choices=FRAMES, default="y-up")
+    cli.add_argument("--meters-per-unit", type=float, default=1.0)
+    cli.add_argument("--ground", type=float, default=0.0)
     a = cli.parse_args()
     try:
-        png, m = render(a.ply, a.bounds, a.pixels)
+        png, m = render(a.ply, a.bounds, a.pixels, a.frame, a.meters_per_unit, a.ground)
+        m.update(frame=a.frame, meters_per_unit=a.meters_per_unit, ground=a.ground)
         meta = json.dumps(m)
         a.out.mkdir(exist_ok=False, parents=True)
         (a.out / "plan.png").write_bytes(png)
@@ -124,7 +148,7 @@ def main():
         page = """<!doctype html><meta charset="utf-8"><title>Survey · XZ</title>
 <style>body{background:#101b29;color:white;font:16px system-ui}img{display:block;max-width:100%;cursor:crosshair}
 header{position:sticky;top:0;padding:12px;background:#18314a}output{color:#76eada}</style>
-<header>+Z ↑ &nbsp; +X → &nbsp; Click to record X, Z in source units &nbsp; <output></output></header>
+<header>+Z ↑ &nbsp; +X → &nbsp; Click to record X, Z in plan coordinates &nbsp; <output></output></header>
 <img alt="Top view" src="data:image/png;base64,PNGDATA"><pre></pre>
 <script>const m=MAPDATA,img=document.querySelector('img'),out=document.querySelector('output');
 function point(e){let b=img.getBoundingClientRect(),u=(e.clientX-b.x)*m.width/b.width-.5,v=(e.clientY-b.y)*m.height/b.height-.5;

@@ -10,17 +10,13 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 
-from plan import vertices
+from plan import FRAMES, aligned, vertices
 from survey import require
 
 
 def cloud(path, frame, scale, ground, ceiling, max_sigma=0.30):
     v = vertices(path)
-    p = np.column_stack([v[k] for k in "xyz"]).astype(float)
-    if frame == "spirula":
-        p[:, 1:] *= -1
-    p *= scale
-    p[:, 1] -= ground
+    p = aligned(v, frame, scale, ground)
     ok = np.isfinite(p).all(1) & (p[:, 1] >= 0.25) & (p[:, 1] <= ceiling)
     if "opacity" in v.dtype.names:
         ok &= v["opacity"] > np.log(0.1 / 0.9)
@@ -296,7 +292,7 @@ def review(out, p, items, pixel, meta):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("ply", type=Path)
-    cli.add_argument("--frame", choices=["spirula", "y-up"], required=True)
+    cli.add_argument("--frame", choices=FRAMES, required=True)
     cli.add_argument("--meters-per-unit", type=float, required=True)
     cli.add_argument(
         "--ground",
