@@ -48,3 +48,19 @@ See [local registration](veloci.md) for placement and compatibility checks.
 report.json shows the expected route, observed time, direction and minimum distance from the path centre to the edge of the timing rectangle. radius_m defaults to 0.15 and max_gap_s to 0.25. Adjust to your evidence. These are screening parameters. A gap still produces a linear preview and triggers review. Never certify the missing segment.
 
 Exit 0 means the command ran successfully. Without --path the report says unverified. Exit 2 means review, with output files available. Exit 1 indicates a data or I/O error. Invalid CLI syntax also uses argparse exit 2, with no report. No directory is reused. HTML is self-contained and embeds the route. Keep real outputs under build/ or private/.
+
+### Synthetic flight
+
+```sh
+python simulate.py examples/course.json --laps 3 --speed 5 --out build/simulation
+```
+
+The command uses the core requirements. Supply `--points` for corner references as in `course.py build`. The launch, gate centres and signed normals define cubic Bézier segments sampled at 60 Hz. The default is one lap at a nominal 5 m/s. Speed varies along the curves. A preview is limited to 120,000 sampling intervals before the finish and 10,000 repeated gate visits.
+
+Entry gates are visited once. The remaining gates repeat in design order, followed by the lap start for closure. The simulation derives its own expected sequence for the requested lap count. The project and any recording-specific `expected` sequence remain unchanged. For a separate multi-lap `course.py build` check, set `expected` in a copy to the complete planned sequence.
+
+- `synthetic-flight.csv` contains `t,x,y,z,source`. The optional `source` column marks generated rows as `synthetic`. Rebuilding with this CSV preserves the synthetic label. Existing four-column CSV files still work.
+- `layout.json` uses the same encoded geometry as a regular build. `index.html` embeds the trajectory and marks synthetic input.
+- `report.json` includes `synthetic: true` for a marked flight. Both commands report `laps` with `start_s`, `end_s` and `time_s` for complete circuits in design order after a passing audit. Partial circuits have no lap time. A review or unverified report has an empty `laps` array.
+
+Use this for visualization and screening only. The generator does not model aircraft dynamics or plan obstacle avoidance. A generated pass cannot establish the actual route, direction, scale or clearance. Review warnings for extra crossings, reversals and contact. As with a recorded path, exit 2 after screening leaves the preview and report available.
