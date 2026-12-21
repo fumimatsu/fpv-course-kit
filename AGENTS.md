@@ -1,5 +1,5 @@
 # FPV Course Kit
-- For an existing trained PLY start with [model inspection](docs/existing.md). Skip capture, trainer setup and retraining unless requested. Record the transform shared by plan.py and detect.py.
+- For an existing trained PLY start with [model inspection](docs/existing.md). Skip capture, trainer setup and retraining unless requested. Save calibration.json and pass it to both plan.py and detect.py via --calibration. Use course.py draft on reviewed exports. Read draft-notes.md and verify provisional dimensions and start before simulator testing.
 - For raw HDZero localization follow [docs/raw-dvr.md](docs/raw-dvr.md). Check camera, mask, scale, ground and timestamps. Preserve omitted intervals. Run the optional tests with requirements-dvr.txt.
 - For registered DVR paths use [docs/dvr.md](docs/dvr.md). Check coordinates, time origin and lap windows before inference. Keep the independent flight evidence separate from gate-snapped paths. Do not silently complete missing segments.
 - Use --takes for overlapping independent phone recordings. For gate proposals use [docs/gates.md](docs/gates.md). Verify frame, scale, direction, sequence and clear dimensions separately. Run the detector tests with requirements-gates.txt when changing detection.

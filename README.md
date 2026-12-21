@@ -1,4 +1,8 @@
-# FPV Course Kit
+# FPV Course Kit · Public Preview
+
+[Download / ダウンロード](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.0-preview.3) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+
+360度映像または学習済みPLYからの復元を推奨します。スマホ単独は検証中です。実寸と通過順を確認してからシミュレーターで試走してください。
 
 **現地のゲートを測り、飛行ラインと重ねて、通過方向の間違いを見つける。**  
 Local tools and a Codex skill for reconstructing FPV race courses.  
