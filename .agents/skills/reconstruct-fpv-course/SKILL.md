@@ -1,6 +1,6 @@
 ---
 name: reconstruct-fpv-course
-description: Reconstruct and check an FPV drone race course from a 3DGS PLY, calibrated views, survey coordinates or DVR trajectory using FPV Course Kit. Use for VelociDrone layout preparation, gate direction, split-S and clearance reviews. ドローンレースのコース復元・ゲート測量・飛行ライン照合に使う。
+description: Install Spirula locally, train and assess 3DGS from phone or 360 video, or reconstruct an FPV course from PLY, survey and DVR. Use for VelociDrone layouts, gate direction and clearance reviews. スマホや360度映像の3DGS化・品質評価・コース復元に使う。
 ---
 
 # Restore the course the pilot actually flew
@@ -8,7 +8,7 @@ description: Reconstruct and check an FPV drone race course from a 3DGS PLY, cal
 Work from the repository root. Read [the field workflow](../../../docs/field.md) and [input contract](../../../docs/format.md) as needed. Check Python, numpy and Pillow first. Run the README demo once in a fresh directory on an unfamiliar machine.
 
 1. Inventory only relevant local files. Identify venue, recording date, matching lens pair, actual race layout and the desired deliverable. Check three ordered landmarks against the flight before relying on a sketch. Record which observations disagree. Ask only about missing facts that would change the result.
-2. Keep a session folder under private/ with source filenames, evidence frames and timestamps, coordinate transform and decisions. If the only source is video, inspect representative frames locally where supported. With FFmpeg available, use the field guide's sample extraction. Check for a calibrated reconstruction or an available SfM tool. No calibration means no defensible metric triangulation. Offer a scale-free draft or request the missing baseline. Do not present a demo as a recovered venue.
+2. For video follow [the shared CLI recipe](../../../docs/video.md). Use pipeline.py doctor, install if needed, inspect, then run a short smoke test. Read capture.jpg, registration.json, quality.json and review.jpg before scaling up. Report missing observations and projection or mask issues. Return a scale-free draft if no baseline exists. Keep evidence, commands and decisions in the private session. If the goal is 3DGS only, deliver the PLY, assessment and limitations here.
 3. Use plan.py for a Y-up cloud. Check a ground slice and an elevated slice. For calibrated views measure the same physical corners in two or more separated views. Run course.py measure. Check withheld landmarks, independent distances, residuals and frame handedness. Retain provisional scale labels until confirmed. Apply the transform only once to all sources.
 4. Write course.json from the evidence. Fit clear openings, include a forward hint from travel, and encode special structures as separate planes and blocks. Use entry_count for one-time gates. Model the line above a split-S and the return through it individually. Review flag side from cockpit frames. Keep measured and inferred items distinguishable in a separate notes file.
 5. Build first without decoration. Use --path only for a registered trajectory in the same metric frame. Inspect report.json and the HTML. Compare expected and observed events, including extra reverse crossings and close passes. If uncertain, inspect video before and after the event. Do not edit the expected order merely to get a pass. Compare before and after adding scenery.

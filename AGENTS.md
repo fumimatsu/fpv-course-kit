@@ -1,4 +1,5 @@
 # FPV Course Kit
+- For local video, follow [docs/video.md](docs/video.md) with any agent or terminal. Check tools and permissions, choose projection by inspecting the recording, test a moving segment, review quality and scale separately, then expand within the requested scope. Install only required dependencies locally. Report failures and give reproducible commands.
 - For a reconstruction, use the repository skill `$reconstruct-fpv-course` in `.agents/skills/reconstruct-fpv-course/SKILL.md`. If skill discovery is unavailable, read it directly. Respond in the operator's language.
 - Keep original footage, poses, surveys, venue-specific code and exports under ignored `private/` or outside this repository. Use a new output directory for each run. Do not put personal session data or commercial game assets in fixtures.
 - Coordinates are XYZ, Y up, metres after alignment. Keep observed geometry, timing planes, start, path and decoration distinct. A course diagram is a hypothesis. Preserve evidence and uncertainties.

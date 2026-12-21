@@ -1,4 +1,8 @@
 .venv/
+.tools/
+*.osv
+*.360
+*.mkv
 .ruff_cache/
 __pycache__/
 *.py[cod]
