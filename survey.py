@@ -10,6 +10,16 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def friendly_error(exc):
+    if isinstance(exc, FileExistsError):
+        target = getattr(exc, "filename", None) or str(exc)
+        return (
+            f"Output already exists ({target}). "
+            "Use a new --out path so previous results are not overwritten."
+        )
+    return str(exc)
+
+
 def number(x):
     require(type(x) in (float, int) and math.isfinite(x), "expected finite number")
     return float(x)

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from existing import inspect
-from plan import aligned, render, vertices
+from plan import aligned, load_calibration, render, vertices
 
 
 class Existing(unittest.TestCase):
@@ -41,3 +42,20 @@ class Existing(unittest.TestCase):
     def test_unsupported(self):
         with self.assertRaisesRegex(ValueError, "PLY"):
             inspect(Path("packed.spz"), Path("unused"))
+
+    def test_calibration_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            cal = Path(d) / "calibration.json"
+            cal.write_text(
+                json.dumps(
+                    {"frame": "spirula", "meters_per_unit": 0.5, "ground": 1.25}
+                ),
+                encoding="utf8",
+            )
+            self.assertEqual(load_calibration(cal), ("spirula", 0.5, 1.25))
+            cal.write_text(
+                json.dumps({"frame": "bad", "meters_per_unit": 1, "ground": 0}),
+                encoding="utf8",
+            )
+            with self.assertRaises(ValueError):
+                load_calibration(cal)

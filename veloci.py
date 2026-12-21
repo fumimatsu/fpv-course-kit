@@ -16,7 +16,7 @@ import numpy as np
 
 from course import generate, path_csv, resolve
 from layout import COLORS, POLY, UP
-from survey import axes, require, vec
+from survey import axes, friendly_error, require, vec
 
 PROFILE = Path.home() / "AppData/LocalLow/velocidrone/velocidrone"
 SCENE = 16
@@ -259,7 +259,7 @@ def main():
         TypeError,
         subprocess.CalledProcessError,
     ) as e:
-        print(str(e), file=sys.stderr)
+        print(friendly_error(e), file=sys.stderr)
         return 1
     return 0
 

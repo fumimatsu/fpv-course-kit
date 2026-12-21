@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from survey import require
+from survey import friendly_error, require
 
 TYPES = dict(
     float="f4", float32="f4", double="f8", float64="f8", uchar="u1", uint8="u1"
@@ -59,6 +59,19 @@ FRAMES = {
     "spirula": ((0, 1, 2), (1, -1, -1)),
     "z-up": ((0, 2, 1), (1, 1, -1)),
 }
+
+
+def load_calibration(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    require(isinstance(data, dict), "calibration file must be a JSON object")
+    frame = data.get("frame")
+    scale = float(data["meters_per_unit"])
+    ground = float(data.get("ground", 0.0))
+    require(
+        frame in FRAMES and np.isfinite([scale, ground]).all() and scale > 0,
+        "invalid calibration file (expected frame, positive meters_per_unit, finite ground)",
+    )
+    return frame, scale, ground
 
 
 def aligned(v, frame="y-up", scale=1.0, ground=0.0):
@@ -134,13 +147,27 @@ def main():
     )
     cli.add_argument("--pixels", type=int, default=1600)
     cli.add_argument("--out", type=Path, required=True)
-    cli.add_argument("--frame", choices=FRAMES, default="y-up")
-    cli.add_argument("--meters-per-unit", type=float, default=1.0)
-    cli.add_argument("--ground", type=float, default=0.0)
+    cli.add_argument(
+        "--calibration",
+        type=Path,
+        help="calibration.json exported by existing.py survey page",
+    )
+    cli.add_argument("--frame", choices=FRAMES)
+    cli.add_argument("--meters-per-unit", type=float)
+    cli.add_argument("--ground", type=float)
     a = cli.parse_args()
     try:
-        png, m = render(a.ply, a.bounds, a.pixels, a.frame, a.meters_per_unit, a.ground)
-        m.update(frame=a.frame, meters_per_unit=a.meters_per_unit, ground=a.ground)
+        frame, scale, ground = (
+            load_calibration(a.calibration) if a.calibration else ("y-up", 1.0, 0.0)
+        )
+        if a.frame is not None:
+            frame = a.frame
+        if a.meters_per_unit is not None:
+            scale = a.meters_per_unit
+        if a.ground is not None:
+            ground = a.ground
+        png, m = render(a.ply, a.bounds, a.pixels, frame, scale, ground)
+        m.update(frame=frame, meters_per_unit=scale, ground=ground)
         meta = json.dumps(m)
         a.out.mkdir(exist_ok=False, parents=True)
         (a.out / "plan.png").write_bytes(png)
@@ -162,8 +189,8 @@ img.onclick=e=>document.querySelector('pre').textContent+=point(e)+'\\n';</scrip
             encoding="utf-8",
         )
         print(meta)
-    except (ValueError, OSError, IndexError, OverflowError) as e:
-        sys.exit(str(e))
+    except (ValueError, KeyError, TypeError, OSError, IndexError, OverflowError) as e:
+        sys.exit(friendly_error(e))
 
 
 if __name__ == "__main__":

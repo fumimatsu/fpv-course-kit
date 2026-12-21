@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from layout import build, planes
-from survey import measure, number, require, unit, vec
+from survey import friendly_error, measure, number, require, unit, vec
 
 
 def path_csv(file):
@@ -171,9 +171,104 @@ def generate(data, path=None):
     return track, scene
 
 
+def draft_course(data, default_opening=None):
+    """Build an editable course.json draft from reviewed-gates.json or reviewed-passes.json."""
+    require(isinstance(data, dict), "expected a JSON object")
+    if "gates" in data:
+        raw_items = data["gates"]
+        source_kind = "reviewed-gates.json"
+    elif "passes" in data:
+        raw_items = data["passes"]
+        source_kind = "reviewed-passes.json"
+    else:
+        raise ValueError(
+            "expected 'gates' (from review.html) or 'passes' (from route.html)"
+        )
+    require(
+        isinstance(raw_items, list) and len(raw_items) >= 2,
+        "need at least two reviewed gates/passes to draft a course",
+    )
+    fallback_opening = None
+    if default_opening is not None:
+        w, h = map(number, default_opening)
+        require(w > 0 and h > 0, "opening dimensions must be positive")
+        fallback_opening = [w, h]
+    else:
+        fallback_opening = [2.0, 2.0]
+
+    gates = []
+    seen = {}
+    placeholder_openings = []
+    notes = [
+        "# Draft course notes / ドラフト確認メモ",
+        "",
+        f"- Source: `{source_kind}` ({len(raw_items)} passes)",
+        "- `start.position` and `start.forward` are provisional placeholders placed 4 m before the first gate. Update them to the actual launch pad.",
+        "- `start`（発進位置・向き）は最初のゲートの4m手前に仮配置しています。実測の発進台に合わせて修正してください。",
+    ]
+    for i, item in enumerate(raw_items, 1):
+        base_id = str(item.get("id") or f"G{i:02d}").strip() or f"G{i:02d}"
+        seen[base_id] = seen.get(base_id, 0) + 1
+        gate_id = base_id if seen[base_id] == 1 else f"{base_id}_{seen[base_id]}"
+        center = vec(item["center"]).tolist()
+        normal = unit(vec(item["normal"])).tolist()
+        entry = {
+            "id": gate_id,
+            "kind": item.get("kind") or "plane",
+            "center": [round(v, 4) for v in center],
+            "normal": [round(v, 6) for v in normal],
+        }
+        if item.get("up") is not None:
+            entry["up"] = [round(v, 6) for v in unit(vec(item["up"])).tolist()]
+        if "opening" in item and item["opening"] is not None:
+            ow, oh = map(number, item["opening"])
+            require(ow > 0 and oh > 0, f"invalid opening for {gate_id}")
+            entry["opening"] = [round(ow, 4), round(oh, 4)]
+        else:
+            entry["opening"] = list(fallback_opening)
+            placeholder_openings.append(gate_id)
+        gates.append(entry)
+
+    first = gates[0]
+    horiz = np.array([first["normal"][0], 0.0, first["normal"][2]], dtype=float)
+    if np.linalg.norm(horiz) < 1e-6:
+        alt = first.get("up", [0.0, 0.0, 1.0])
+        horiz = np.array([alt[0], 0.0, alt[2]], dtype=float)
+    if np.linalg.norm(horiz) < 1e-6:
+        horiz = np.array([0.0, 0.0, 1.0], dtype=float)
+    forward = unit(horiz)
+    start_pos = np.array(first["center"], dtype=float) - forward * 4.0
+    start_pos[1] = 0.16
+
+    if placeholder_openings:
+        notes.append(
+            f"- Provisional opening {fallback_opening} m was applied to: {', '.join(placeholder_openings)}. Measure the real clear width/height before trusting clearance or collision checks."
+        )
+        notes.append(
+            f"- 仮の開口内寸 {fallback_opening} m を設定しました（対象: {', '.join(placeholder_openings)}）。実測の内寸に置き換えてから検証してください。"
+        )
+    notes.extend(
+        [
+            "- Next step / 次の手順:",
+            "  1. Review `course.json` (`start`, `opening`, `entry_count`, gate `kind`/`color`).",
+            "  2. Run `python course.py build <this-folder>/course.json --path <flight.csv> --out build/preview`.",
+            "  3. Open `build/preview/index.html` to verify pass order, direction and clearance.",
+        ]
+    )
+    project = {
+        "version": 1,
+        "start": {
+            "position": [round(float(v), 4) for v in start_pos],
+            "forward": [round(float(v), 6) for v in forward],
+        },
+        "gates": gates,
+    }
+    return project, "\n".join(notes)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["measure", "build"])
+    parser.add_argument("command", choices=["measure", "build", "draft"])
     parser.add_argument("project", type=Path)
     parser.add_argument(
         "--path", type=Path, help="metric flight CSV with t,x,y,z columns"
@@ -181,18 +276,37 @@ def main(argv=None):
     parser.add_argument(
         "--points", type=Path, help="aligned points.json for gate corners"
     )
+    parser.add_argument(
+        "--opening",
+        type=float,
+        nargs=2,
+        metavar=("WIDTH", "HEIGHT"),
+        help="provisional clear opening (m) for draft when source omits opening",
+    )
     parser.add_argument("--out", type=Path, required=True, help="new directory")
     args = parser.parse_args(argv)
     try:
         data = json.loads(args.project.read_text(encoding="utf-8-sig"))
         if args.command == "measure":
             require(
-                args.path is None and args.points is None,
-                "--points and --path apply to build only",
+                args.path is None and args.points is None and args.opening is None,
+                "--points, --path and --opening do not apply to measure",
             )
             files = {"points.json": encode(measure(data))}
             status = "measured"
+        elif args.command == "draft":
+            require(
+                args.path is None and args.points is None,
+                "--points and --path apply to build only",
+            )
+            draft, note_text = draft_course(data, args.opening)
+            files = {
+                "course.json": encode(draft),
+                "draft-notes.md": note_text,
+            }
+            status = "draft"
         else:
+            require(args.opening is None, "--opening applies to draft only")
             survey = (
                 json.loads(args.points.read_text(encoding="utf-8-sig"))
                 if args.points
@@ -224,7 +338,7 @@ def main(argv=None):
         np.linalg.LinAlgError,
         csv.Error,
     ) as e:
-        print("error:", e, file=sys.stderr)
+        print("error:", friendly_error(e), file=sys.stderr)
         return 1
 
 

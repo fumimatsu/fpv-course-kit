@@ -8,10 +8,20 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.spatial import cKDTree
 
-from plan import FRAMES, aligned, vertices
-from survey import require
+try:
+    from scipy.spatial import cKDTree
+except ImportError as exc:
+    if __name__ == "__main__":
+        sys.exit(
+            "Missing optional dependency 'scipy'. "
+            "Install gate detection requirements with:\n"
+            "  python -m pip install -r requirements-gates.txt"
+        )
+    raise exc
+
+from plan import FRAMES, aligned, load_calibration, vertices
+from survey import friendly_error, require
 
 
 def cloud(path, frame, scale, ground, ceiling, max_sigma=0.30):
@@ -292,12 +302,16 @@ def review(out, p, items, pixel, meta):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("ply", type=Path)
-    cli.add_argument("--frame", choices=FRAMES, required=True)
-    cli.add_argument("--meters-per-unit", type=float, required=True)
+    cli.add_argument(
+        "--calibration",
+        type=Path,
+        help="calibration.json exported by existing.py survey page",
+    )
+    cli.add_argument("--frame", choices=FRAMES)
+    cli.add_argument("--meters-per-unit", type=float)
     cli.add_argument(
         "--ground",
         type=float,
-        default=0,
         help="Ground elevation in metres after frame conversion",
     )
     cli.add_argument("--ceiling", type=float, default=12)
@@ -327,29 +341,43 @@ def main():
     )
     cli.add_argument("--out", type=Path, required=True)
     a = cli.parse_args()
+    if a.calibration:
+        frame, scale, ground = load_calibration(a.calibration)
+        if a.frame is not None:
+            frame = a.frame
+        if a.meters_per_unit is not None:
+            scale = a.meters_per_unit
+        if a.ground is not None:
+            ground = a.ground
+    else:
+        require(
+            a.frame is not None and a.meters_per_unit is not None,
+            "Specify --calibration FILE, or both --frame and --meters-per-unit",
+        )
+        frame = a.frame
+        scale = a.meters_per_unit
+        ground = 0.0 if a.ground is None else a.ground
     require(
-        np.isfinite(
-            [a.meters_per_unit, a.ground, a.ceiling, a.span, a.height, a.tolerance]
-        ).all()
-        and a.meters_per_unit > 0
+        np.isfinite([scale, ground, a.ceiling, a.span, a.height, a.tolerance]).all()
+        and scale > 0
         and a.ceiling > 0.25
         and a.span > a.tolerance > 0
         and a.height > 0,
         "Invalid geometry",
     )
-    p = cloud(a.ply, a.frame, a.meters_per_unit, a.ground, a.ceiling)
+    p = cloud(a.ply, frame, scale, ground, a.ceiling)
     require(0 <= a.min_score <= 24, "Score must be between 0 and 24")
     items = detect(p, a.span, a.height, a.tolerance, a.min_score)
     if a.horizontal:
         # Broad sky splats can fill the apparent opening of high towers.
-        fine = cloud(a.ply, a.frame, a.meters_per_unit, a.ground, a.ceiling, 0.08)
+        fine = cloud(a.ply, frame, scale, ground, a.ceiling, 0.08)
         items.extend(horizontal(fine, items, a.span, a.min_score))
     a.out.mkdir(parents=True)
     report = dict(
         status="review_required" if items else "no_candidates",
-        frame=a.frame,
-        meters_per_unit=a.meters_per_unit,
-        ground=a.ground,
+        frame=frame,
+        meters_per_unit=scale,
+        ground=ground,
         ceiling=a.ceiling,
         span=a.span,
         height=a.height,
@@ -369,6 +397,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError) as e:
-        print(e, file=sys.stderr)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(friendly_error(e), file=sys.stderr)
         sys.exit(1)

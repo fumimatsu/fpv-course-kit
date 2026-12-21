@@ -3,16 +3,29 @@
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
 
-import cv2
 import numpy as np
+
+try:
+    import cv2
+    import scipy  # noqa: F401 - optional dependency check
+except ImportError as exc:
+    if __name__ == "__main__":
+        sys.exit(
+            "Missing optional dependencies for raw DVR localization ('opencv-python-headless' and 'scipy').\n"
+            "Install them with:\n"
+            "  python -m pip install -r requirements-dvr.txt"
+        )
+    raise exc
 
 import pipeline
 from dvr_constraints import InsufficientCoverage, solve
 from dvr_map import build
 from dvr_motion import motion_edges
 from dvr_pose import correspondences, locate
+from survey import friendly_error
 
 CAL = dict(fx=385.94, fy=387.65, cx=480.0, cy=360.0, k=[0.1451, -0.073, 0.0102, 0.002])
 
@@ -228,4 +241,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (InsufficientCoverage, ValueError, OSError, KeyError, TypeError) as exc:
+        print(json.dumps({"error": friendly_error(exc)}), file=sys.stderr)
+        sys.exit(1)

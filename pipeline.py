@@ -104,12 +104,43 @@ def doctor(exe):
             deps[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
             deps[name] = None
+    optional_packages = {}
+    for name in ("scipy", "opencv-python-headless"):
+        try:
+            optional_packages[name] = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            optional_packages[name] = None
+    profile_dir = Path.home() / "AppData/LocalLow/velocidrone/velocidrone"
+    profile_ready = (
+        sys.platform == "win32"
+        and (profile_dir / "settings.db").is_file()
+        and len(
+            [
+                f
+                for f in profile_dir.glob("user*.db")
+                if re.fullmatch(r"user\d+\.db", f.name)
+            ]
+        )
+        == 1
+    )
     info = {
         "python": platform.python_version(),
         "packages": deps,
+        "optional_packages": optional_packages,
         "spirula": exe,
         "version": probe([exe, "--version"]) if exe else None,
         "free_GiB_here": round(shutil.disk_usage(".").free / 2**30, 1),
+        "capabilities": {
+            "core_survey_and_course": all(deps.values()),
+            "gate_detection": all(deps.values())
+            and bool(optional_packages["scipy"]),
+            "raw_dvr": all(deps.values())
+            and bool(optional_packages["scipy"])
+            and bool(optional_packages["opencv-python-headless"])
+            and bool(exe),
+            "video_training": all(deps.values()) and bool(exe),
+            "velocidrone_default_profile": profile_ready,
+        },
         "optional": {
             n: shutil.which(n)
             for n in ("ffmpeg", "ffprobe", "nvidia-smi", "vulkaninfo")
@@ -673,6 +704,20 @@ if __name__ == "__main__":
         print(json.dumps(report, indent=2, allow_nan=False))
         if report.get("status") == "hold":
             sys.exit(2)
+    except FileExistsError as error:
+        target = getattr(error, "filename", None) or str(error)
+        print(
+            json.dumps(
+                {
+                    "error": (
+                        f"Output already exists ({target}). "
+                        "Use a new --out path so previous results are not overwritten."
+                    )
+                }
+            ),
+            file=sys.stderr,
+        )
+        sys.exit(1)
     except (
         OSError,
         ValueError,

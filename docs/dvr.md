@@ -45,5 +45,11 @@ For multiple laps each signed pass needs support in at least two laps by default
 Open index.html. Pick a pass, then the observation and matching local MP4. Files stay in the browser. Replay ±1 s seeks around the inferred time. A positive offset adds seconds to the CSV time. An MPEG-TS recording may need a browser-compatible local copy with the same time origin. If the loaded clip changes, verify the offset again. Use Reverse, Move up/down and Exclude as needed. Other crossings lists excluded or weak events for inspection and manual insertion. Save before closing. Only confirmed passes are exported.
 
 - route.json contains proposals, evidence, clip labels and gap intervals. Times in the per-pass map use zero-based lap indices. evidence.csv uses one-based lap numbers. Unmatched IDs can include genuine openings. Never count a long straight segment through lost tracking as evidence.
-- reviewed-passes.json contains geometry and direction with timestamps. Use its centres and normals to prepare [course.json](format.md) with unique pass IDs, measured clear dimensions and the actual start. It is not a playable track. Run the independent course audit before accepting.
+- reviewed-passes.json contains geometry and direction with timestamps. To generate an editable [course.json](format.md) starter with unique pass IDs and a checklist (`draft-notes.md`), run:
+
+```sh
+python course.py draft private/reviewed-passes.json --opening 2.5 2.5 --out build/draft
+```
+
+  Replace the provisional opening dimensions and `start` position with measured values, then run `course.py build` before accepting. It is not a playable track until verified.
 - Keep outputs private. The HTML embeds event times, geometry and trajectory labels but no video. Local editing is lost on reload.

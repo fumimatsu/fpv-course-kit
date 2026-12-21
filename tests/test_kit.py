@@ -113,6 +113,104 @@ class KitTests(unittest.TestCase):
                 (dest / "index.html").read_text(encoding="utf8").count("</script>"), 1
             )
 
+    def test_draft_from_gates_and_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gates_in = root / "reviewed-gates.json"
+            gates_in.write_text(
+                json.dumps(
+                    {
+                        "gates": [
+                            {
+                                "id": "G001",
+                                "kind": "plane",
+                                "center": [0, 1.4, 2],
+                                "normal": [0, 0, 1],
+                                "opening": [2.2, 2.0],
+                            },
+                            {
+                                "id": "G002",
+                                "kind": "plane",
+                                "center": [0, 1.4, 10],
+                                "normal": [0, 0, -1],
+                                "opening": [2.2, 2.0],
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf8",
+            )
+            out1 = root / "draft-gates"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    course.main(["draft", str(gates_in), "--out", str(out1)]), 0
+                )
+            draft1 = json.loads((out1 / "course.json").read_text(encoding="utf8"))
+            self.assertEqual(len(draft1["gates"]), 2)
+            self.assertEqual(draft1["gates"][0]["opening"], [2.2, 2.0])
+            self.assertEqual(
+                course.generate(draft1)[1]["report"]["status"], "unverified"
+            )
+
+            passes_in = root / "reviewed-passes.json"
+            passes_in.write_text(
+                json.dumps(
+                    {
+                        "passes": [
+                            {
+                                "order": 1,
+                                "id": "H01",
+                                "center": [0, 3.0, 5.0],
+                                "normal": [0, 1, 0],
+                                "up": [1, 0, 0],
+                                "times": {"0": 1.2},
+                            },
+                            {
+                                "order": 2,
+                                "id": "H01",
+                                "center": [0, 3.0, 5.0],
+                                "normal": [0, -1, 0],
+                                "up": [1, 0, 0],
+                                "times": {"0": 2.4},
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf8",
+            )
+            out2 = root / "draft-passes"
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    course.main(
+                        [
+                            "draft",
+                            str(passes_in),
+                            "--opening",
+                            "2.4",
+                            "2.2",
+                            "--out",
+                            str(out2),
+                        ]
+                    ),
+                    0,
+                )
+            draft2 = json.loads((out2 / "course.json").read_text(encoding="utf8"))
+            self.assertEqual([g["id"] for g in draft2["gates"]], ["H01", "H01_2"])
+            self.assertEqual(draft2["gates"][0]["opening"], [2.4, 2.2])
+            self.assertIn(
+                "Provisional opening",
+                (out2 / "draft-notes.md").read_text(encoding="utf8"),
+            )
+            self.assertEqual(
+                course.generate(draft2)[1]["report"]["status"], "unverified"
+            )
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(
+                    course.main(["draft", str(passes_in), "--out", str(out2)]), 1
+                )
+            self.assertIn("new --out", err.getvalue())
+
     def test_plan(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "cloud.ply"

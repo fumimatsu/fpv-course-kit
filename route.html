@@ -2,28 +2,28 @@
 <html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FPV Course Kit · DVR review</title>
 <style>
-*{box-sizing:border-box}body{max-width:1380px;margin:auto;padding:18px;background:#0b1421;color:#ecf4fc;font:15px/1.45 system-ui}header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:22px}b{color:#74e5cb}main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:15px}aside,article{background:#122135;border:1px solid #2b3e54;border-radius:13px;padding:13px}button,input,select,.upload{color:inherit;background:#1f3349;border-radius:7px;border:1px solid #40546c;padding:7px 10px;font:inherit;max-width:100%}button,.upload,select{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover,.upload:hover{border-color:#71e2ce}button.active{color:#071a22;background:#7de6d3}small,p{color:#b7c9d9}#passlist{overflow:auto;max-height:74vh}#passlist button{display:block;width:100%;margin:4px 0;text-align:left;font-variant-numeric:tabular-nums}#flag{color:#ffc776;min-height:1.5em}#footage{background:#08111c;width:100%;aspect-ratio:16/9;max-height:390px}canvas{width:100%;background:#08111c}#picture{display:grid;grid-template-columns:55% 45%;align-items:center;background:#08111c;margin:10px 0}#file{width:100%}input[type=number]{width:84px}#info{margin:7px 0}#clip{max-width:100%}#status{font-size:14px}#save{margin-left:auto}#routeTitle{font-weight:700}details{margin:12px 0}#events{max-height:190px;overflow:auto}#events button{margin:3px} @media(max-width:780px){body{padding:9px}main{display:flex;flex-direction:column}aside,article{min-width:0}#passlist{max-height:150px}#picture{grid-template-columns:1fr}canvas{max-height:285px;object-fit:contain}}
+*{box-sizing:border-box}body{max-width:1380px;margin:auto;padding:18px;background:#0b1421;color:#ecf4fc;font:15px/1.45 system-ui}header,nav,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:22px}b{color:#74e5cb}main{display:grid;grid-template-columns:290px minmax(0,1fr);gap:15px}aside,article{background:#122135;border:1px solid #2b3e54;border-radius:13px;padding:13px}button,input,select,.upload{color:inherit;background:#1f3349;border-radius:7px;border:1px solid #40546c;padding:7px 10px;font:inherit;max-width:100%}button,.upload,select{cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover,.upload:hover{border-color:#71e2ce}button.active{color:#071a22;background:#7de6d3}small,p{color:#b7c9d9}#passlist{overflow:auto;max-height:74vh}#passlist button{display:block;width:100%;margin:4px 0;text-align:left;font-variant-numeric:tabular-nums}#flag{color:#ffc776;min-height:1.5em}#footage{background:#08111c;width:100%;aspect-ratio:16/9;max-height:390px}canvas{width:100%;background:#08111c}#picture{display:grid;grid-template-columns:55% 45%;align-items:center;background:#08111c;margin:10px 0}#file{width:100%}input[type=number]{width:84px}#info{margin:7px 0}#clip{max-width:100%}#status{font-size:14px;overflow-wrap:anywhere}#save{margin-left:auto}#routeTitle{font-weight:700}details{margin:12px 0}#events{max-height:190px;overflow:auto}#events button{margin:3px} @media(max-width:780px){body{padding:9px}main{display:flex;flex-direction:column}aside,article{min-width:0}#passlist{max-height:150px}#picture{grid-template-columns:1fr}canvas{max-height:285px;object-fit:contain}}
 </style>
-<header><h1>FPV Course Kit　/　DVR review</h1><b id="count"></b></header>
-<main><aside><div id="routeTitle">Proposed passes</div><small>◆ Check evidence · ✓ reviewed</small><div id="passlist"></div></aside>
+<header><h1>FPV Course Kit　/　DVR review（通過順・方向確認）</h1><b id="count"></b></header>
+<main><aside><div id="routeTitle">Proposed passes / 通過候補</div><small>◆ 要確認 / Check · ✓ 確定済 / Confirmed</small><div id="passlist"></div></aside>
 <article>
-<nav><button id="prev">‹</button><b id="title"></b><button id="next">›</button><button id="flip">Reverse direction</button></nav>
+<nav><button id="prev">‹</button><b id="title"></b><button id="next">›</button><button id="flip">Reverse / 反転</button></nav>
 <div id="info"></div><div id="flag"></div>
 <div id="picture"><video id="footage" controls playsinline muted preload="metadata"></video><canvas id="plan" width="760" height="650"></canvas></div>
-<small>Top view · +Z up · orange arrow shows travel · lines between passes show order only</small>
+<small>Top view (+Z up) · オレンジ矢印＝進行方向 · 候補間の線は順序表示のみ / lines show order only</small>
 <p><select id="clip" aria-label="Observation"></select></p>
 <div class="row"><input id="file" type="file" accept="video/*,.mp4,.mov,.webm" aria-label="Choose local DVR video"></div>
-<p id="status">Choose a local video with the same time origin as the selected trajectory. No upload.</p>
-<nav><button id="seek">At crossing</button><button id="play">Replay ±1 s</button><label>Video offset (s) <input type="number" id="offset" value="0" step=".01"></label></nav>
-<hr><nav><button id="accept">Confirm</button><button id="drop">Exclude</button><button id="up">Move up</button><button id="down">Move down</button><button id="save">Save reviewed passes</button></nav>
-<small>Only confirmed passes are exported. Verify clear dimensions separately. Edits reset when you close the page.</small>
-<details><summary>Other crossings and uncertainty</summary><p id="notes"></p><div id="events"></div><small>Click to inspect. Inserting a pass requires separate confirmation.</small></details>
+<p id="status">ローカルDVR動画を選択してください（外部送信されません）。Choose a local video with the same time origin.</p>
+<nav><button id="seek">At crossing / 通過時刻</button><button id="play">Replay ±1 s / 前後再生</button><label>Offset (s) <input type="number" id="offset" value="0" step=".01"></label></nav>
+<hr><nav><button id="accept">Confirm / 確定</button><button id="drop">Exclude / 除外</button><button id="up">Up / 上へ</button><button id="down">Down / 下へ</button><button id="save">Save reviewed passes / 保存</button></nav>
+<small>確定済みの通過のみ出力されます。閉じる前に保存してください。Only confirmed passes are exported. Verify clear dimensions separately.</small>
+<details><summary>Other crossings and uncertainty / 除外・未採用イベント</summary><p id="notes"></p><div id="events"></div><small>クリックで確認。挿入した候補は別途 Confirm で確定してください。Click to inspect.</small></details>
 </article></main>
 <script>
 const {report,meta}=/*ROUTE*/null
 const $=id=>document.getElementById(id),gates=new Map(meta.candidates.map(x=>[x.id,x])),rows=report.passes.slice()
 const v=$('footage'),sel=$('clip'),clips=new Map(),offsets=new Map()
-let index=0,other=null,source=null,end=null
+let index=0,other=null,source=null,end=null,dirty=false
 const current=()=>other||rows[index]
 const evidence=()=>{const r=current();if(!r)return;const lap=+sel.value;return {t:r.times[lap],name:report.laps[lap].clip}}
 function seek(play=false){
@@ -42,12 +42,12 @@ function attach(){
  const file=clips.get(source)
  $('offset').value=offsets.get(source)||0
  $('seek').disabled=$('play').disabled=!file
- if(!file){v.removeAttribute('src');v.load();$('status').textContent=a?'Select the local video for '+source:'No pass selected';return}
+ if(!file){v.removeAttribute('src');v.load();$('status').textContent=a?'Select the local video for '+source+' / 動画を選択: '+source:'No pass selected';return}
  if(v.src!==file.url){v.src=file.url;$('status').textContent='Loading…'}else seek()
 }
 v.onloadedmetadata=()=>seek()
 v.ontimeupdate=()=>{if(end!=null&&v.currentTime>=end){v.pause();end=null}}
-v.onerror=()=>{if(v.src)$('status').textContent='Cannot read this clip. Try an H.264 MP4.'}
+v.onerror=()=>{if(v.src)$('status').textContent='Cannot read this clip. Try an H.264 MP4 (e.g. ffmpeg -i input.ts -c:v libx264 -pix_fmt yuv420p out.mp4).'}
 $('file').onchange=e=>{const f=e.target.files[0];if(!f||!source)return;const old=clips.get(source);if(old)URL.revokeObjectURL(old.url);clips.set(source,{url:URL.createObjectURL(f),name:f.name});e.target.value='';attach()}
 sel.onchange=attach
 $('seek').onclick=()=>seek()
@@ -86,22 +86,24 @@ function draw(){
  $('title').textContent=r?(other?'Inspect ':String(index+1)+' / ')+r.id:'No consensus'
  $('flag').textContent=r?r.flags.join(' · '):'Review gaps and candidate matching.'
  $('info').textContent=r?'XYZ '+r.center.map(x=>x.toFixed(2)).join(', ')+' m · normal '+r.normal.map(x=>x.toFixed(2)).join(', '):''
- $('accept').textContent=other?'Insert after selection':r?.ok?'Unconfirm':'Confirm'
- $('drop').textContent=other?'Cancel':'Exclude'
+ $('accept').textContent=other?'Insert after selection / 挿入':r?.ok?'Unconfirm / 解除':'Confirm / 確定'
+ $('drop').textContent=other?'Cancel / 戻る':'Exclude / 除外'
  sel.replaceChildren()
  if(r)for(const [i,t] of Object.entries(r.times))sel.add(new Option('Lap '+(+i+1)+' · '+report.laps[i].clip+' · '+t.toFixed(3)+' s',i))
  attach();map()
 }
 function choose(i){other=null;index=Math.min(Math.max(i,0),Math.max(rows.length-1,0));draw();const active=document.querySelector('.active');if(active){const p=$('passlist');p.scrollTop=active.offsetTop-p.firstChild.offsetTop-50}}
 $('prev').onclick=()=>choose(index-1);$('next').onclick=()=>choose(index+1)
-$('flip').onclick=()=>{const r=current();r.sign*=-1;r.normal=r.normal.map(v=>-v);r.ok=false;draw()}
-$('accept').onclick=()=>{if(other){const i=Math.min(rows.length,index+1);rows.splice(i,0,other);choose(i)}else{rows[index].ok=!rows[index].ok;draw()}}
-$('drop').onclick=()=>{if(!other)rows.splice(index,1);choose(index)}
-function move(d){const [r]=rows.splice(index,1);rows.splice(index+d,0,r);choose(index+d)}
+$('flip').onclick=()=>{const r=current();r.sign*=-1;r.normal=r.normal.map(v=>-v);r.ok=false;dirty=true;draw()}
+$('accept').onclick=()=>{dirty=true;if(other){const i=Math.min(rows.length,index+1);rows.splice(i,0,other);choose(i)}else{rows[index].ok=!rows[index].ok;draw()}}
+$('drop').onclick=()=>{if(!other){rows.splice(index,1);dirty=true}choose(index)}
+function move(d){const [r]=rows.splice(index,1);rows.splice(index+d,0,r);dirty=true;choose(index+d)}
 $('up').onclick=()=>move(-1);$('down').onclick=()=>move(1)
 $('save').onclick=()=>{
  const passes=rows.filter(r=>r.ok).map((r,i)=>({order:i+1,id:r.id,normal:r.normal,up:gates.get(r.id).up,center:r.center,times:r.times}))
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({passes},null,2)],{type:'application/json'}));a.download='reviewed-passes.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({passes},null,2)+'\n'],{type:'application/json'}));a.download='reviewed-passes.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ dirty=false
+ $('status').textContent='Saved reviewed-passes.json · Next: python course.py draft reviewed-passes.json --out build/draft'
 }
 $('notes').textContent=report.laps.map((lap,i)=>'Lap '+(i+1)+' · '+lap.gaps.length+' gaps or jumps').join(' / ')
 for(const [i,lap] of report.laps.entries())for(const e of lap.events){
@@ -110,5 +112,6 @@ for(const [i,lap] of report.laps.entries())for(const e of lap.events){
  b.onclick=()=>{const g=gates.get(e.id);other={id:e.id,center:g.center,normal:g.normal_axis.map(x=>x*e.sign),sign:e.sign,times:{[i]:e.t},votes:1,flags:[...e.flags,'manual_review']};draw()}
  $('events').append(b)
 }
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
 draw()
 </script></html>

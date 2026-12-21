@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from plan import FRAMES, aligned, vertices
-from survey import require
+from survey import friendly_error, require
 
 
 def projection(p, dest):
@@ -91,4 +91,4 @@ if __name__ == "__main__":
         result = inspect(a.ply, a.out)
         print(result["vertices"], "vertices", a.out / "index.html")
     except (OSError, ValueError, IndexError, OverflowError) as exc:
-        sys.exit(str(exc))
+        sys.exit(friendly_error(exc))

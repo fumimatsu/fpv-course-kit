@@ -1,10 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FPV Course Kit · Model survey</title>
 <style>
-body{background:#091420;color:#dcedfa;font:15px/1.55 system-ui;margin:0 auto;padding:2rem;max-width:1380px}h1{margin:0;font-size:26px}h2{font-size:16px;color:#72e7df;margin-bottom:4px}small{color:#a6bed0}main{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:28px}canvas{width:100%;cursor:crosshair;outline:1px solid #355364;display:block;margin-top:12px}aside{padding:20px;background:#142739;border-radius:12px;align-self:start;position:sticky;top:10px}input,select,button{background:#091a29;color:white;font:inherit;border:1px solid #547286;border-radius:5px;padding:6px;max-width:100%;box-sizing:border-box}input{width:100%}label{display:block;margin:12px 0 4px}button{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffda85;user-select:all} @media(max-width:800px){main{display:block}aside{margin-top:20px}body{padding:1rem}}
+body{background:#091420;color:#dcedfa;font:15px/1.55 system-ui;margin:0 auto;padding:2rem;max-width:1380px}h1{margin:0;font-size:26px}h2{font-size:16px;color:#72e7df;margin-bottom:4px}small{color:#a6bed0}main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:28px}canvas{width:100%;cursor:crosshair;outline:1px solid #355364;display:block;margin-top:12px}aside{padding:20px;background:#142739;border-radius:12px;align-self:start;position:sticky;top:10px}input,select,button{background:#091a29;color:white;font:inherit;border:1px solid #547286;border-radius:5px;padding:6px 10px;max-width:100%;box-sizing:border-box}input{width:100%}label{display:block;margin:12px 0 4px}button{cursor:pointer}button:hover:not(:disabled){border-color:#72e7df}button:disabled{opacity:.45;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#ffda85;user-select:all;background:#0a1927;padding:8px;border-radius:6px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#hint{padding:12px 14px;background:#142739;border:1px dashed #72e7df;border-radius:8px;margin:12px 0;color:#e7f6ff}#feedback{color:#72e7df;min-height:1.4em;margin:6px 0}@media(max-width:800px){main{display:block}aside{margin-top:20px}body{padding:1rem}}
 </style>
-<h1>FPV Course Kit · Model survey</h1><small id="info"></small>
+<h1>FPV Course Kit · Model survey / モデル確認</h1><small id="info"></small>
 <main><section>
+<div id="hint">右の「上方向を選択 / Up axis」から +Y / −Y (Spirula) / +Z を選ぶと投影図が表示されます。<br>Select an up axis on the right to preview the top and side density views.</div>
 <h2>01　Top · X → Z ↑</h2>同じ高さの基準点を2つ選択 / Click two landmarks at equal elevation.
 <canvas id="plan"></canvas>
 <h2>02　Side · X → Y ↑</h2>地面をクリック / Click the ground line.
@@ -15,18 +16,31 @@ body{background:#091420;color:#dcedfa;font:15px/1.55 system-ui;margin:0 auto;pad
 <label for="scale">または既知の倍率 / Metres per unit</label><input id="scale" type="number" step="any" min="0">
 <label for="level">地面 / Ground Y (oriented units)</label><input id="level" type="number" step="any">
 <h2>03　CLI options</h2><pre id="args"></pre>
-<small>plan.py / detect.py に追加。別の既知距離と上下を確認してください。<br>Check another distance before accepting. A tilted floor requires alignment.</small></aside></main>
+<div class="actions"><button id="copy" type="button" disabled>Copy / コピー</button><button id="saveCal" type="button" disabled>Save calibration.json</button></div>
+<p id="feedback" role="status"></p>
+<small>plan.py / detect.py に追加、または <code>--calibration calibration.json</code> を指定。別の既知距離と上下を確認してください。<br>Check another distance before accepting. A tilted floor requires alignment.</small></aside></main>
 <script>
 const model=MODEL_DATA;
 const el=id=>document.getElementById(id);
 el('info').textContent=model.vertices.toLocaleString()+' vertices · '+(model.gaussian_fields?'Gaussian attributes':'XYZ survey')+' · point density · sample 1/'+model.stride+' · central 99% per axis';
-let pts=[],views,images;
+let pts=[],views,images,currentCal=null,dirty=false;
 function update(){
  const d=pts.length===2?Math.hypot(pts[0][0]-pts[1][0],pts[0][1]-pts[1][1])*views[0].step:0;
  const s=el('scale').value!==''?Number(el('scale').value):Number(el('distance').value)/d;
  const g=el('level').value;
+ const ready=Boolean(views&&s>0&&g!==''&&Number.isFinite(s)&&Number.isFinite(s*Number(g)));
  el('status').textContent='A–B　'+(d?d.toPrecision(6)+' units':pts.length+' / 2');
- el('args').textContent=views&&s>0&&g!==''&&Number.isFinite(s)&&Number.isFinite(s*Number(g))?'--frame '+el('frame').value+' --meters-per-unit '+Number(s.toPrecision(10))+' --ground '+Number((s*Number(g)).toPrecision(10)):'向き・倍率・地面を指定 / Set axis, scale and ground';
+ if(ready){
+  const mpu=Number(s.toPrecision(10)),grd=Number((s*Number(g)).toPrecision(10));
+  currentCal={frame:el('frame').value,meters_per_unit:mpu,ground:grd};
+  el('args').textContent='--frame '+currentCal.frame+' --meters-per-unit '+mpu+' --ground '+grd;
+ }else{
+  currentCal=null;
+  el('args').textContent='向き・倍率・地面を指定 / Set axis, scale and ground';
+ }
+ if(el('copy'))el('copy').disabled=!ready;
+ if(el('saveCal'))el('saveCal').disabled=!ready;
+ if(el('hint')&&el('hint').style)el('hint').style.display=views?'none':'block';
  if(!views)return;
  ['plan','side'].forEach((id,i)=>{
  const c=el(id),ctx=c.getContext('2d'),img=images[i];
@@ -40,17 +54,38 @@ function update(){
 }
 el('frame').onchange=()=>{
  pts=[];views=model.views[el('frame').value];el('level').value='';el('distance').value='';
+ if(el('feedback'))el('feedback').textContent='';
  images=['plan','side'].map((id,i)=>{
  const c=el(id),img=new Image(); c.width=300;
  if(views){img.onload=update;img.src=views[i].file}
  c.onclick=e=>{
  if(!views||!img.naturalWidth)return;
  const b=c.getBoundingClientRect(),x=(e.clientX-b.left)*c.width/b.width-.5,y=(e.clientY-b.top)*c.height/b.height-.5;
+ dirty=true;
  if(i)el('level').value=Number((views[i].top-y*views[i].step).toPrecision(9));
  else {if(pts.length===2){pts=[];el('distance').value=''}pts.push([x,y])}
  update()};
  return img});
  update()};
-for(const id of ['level','scale','distance'])el(id).oninput=()=>{if(id!=='level')el(id==='scale'?'distance':'scale').value='';update()};
+for(const id of ['level','scale','distance'])el(id).oninput=()=>{dirty=true;if(id!=='level')el(id==='scale'?'distance':'scale').value='';update()};
+if(el('copy'))el('copy').onclick=()=>{
+ if(!currentCal)return;
+ const text=el('args').textContent;
+ if(typeof navigator!=='undefined'&&navigator.clipboard&&navigator.clipboard.writeText){
+  navigator.clipboard.writeText(text).then(()=>{dirty=false;if(el('feedback'))el('feedback').textContent='Copied CLI options / コピーしました'}).catch(()=>{if(el('feedback'))el('feedback').textContent='Select the text above and copy manually'});
+ }
+};
+if(el('saveCal'))el('saveCal').onclick=()=>{
+ if(!currentCal||typeof document==='undefined'||typeof URL==='undefined'||!document.createElement)return;
+ const a=document.createElement('a');
+ a.download='calibration.json';
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(currentCal,null,2)+'\n'],{type:'application/json'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ dirty=false;
+ if(el('feedback'))el('feedback').textContent='Saved calibration.json · Use with --calibration calibration.json';
+};
+if(typeof window!=='undefined'&&window.addEventListener){
+ window.addEventListener('beforeunload',e=>{if(dirty&&currentCal){e.preventDefault();e.returnValue=''}});
+}
 el('frame').value='';el('frame').onchange();
 </script></html>

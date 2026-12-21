@@ -1,66 +1,36 @@
 # FPV Course Kit
 
-**現地のゲートを測り、飛行ラインと重ねて、通過方向の間違いを見つける。**
-Local tools and a Codex skill for reconstructing FPV race courses. [English quick start](#english-quick-start) · [Field guide](docs/field.md) · [Format](docs/format.md)
+**現地のゲートを測り、飛行ラインと重ねて、通過方向の間違いを見つける。**  
+Local tools and a Codex skill for reconstructing FPV race courses.  
+[English quick start](#english-quick-start) · [Field guide](docs/field.md) · [Format](docs/format.md)
 
-## すでに3DGSをお持ちの方 / Start with a trained model
+---
 
-**元動画・Spirula・再学習は不要です。** Python環境を用意したら、標準のバイナリPLYから[向きと実寸を確認](docs/existing.md)できます。Already have a PLY? Skip training and open the local survey page.
+## 1. まずは30秒で試す（インストール不要）
 
-```sh
-python existing.py private/course.ply --out build/survey
-```
+[examples/demo.html](examples/demo.html) をダウンロードしてデスクトップブラウザで開いてみてください（GitHub上ではHTMLソースが表示されるため、ダウンロードしてローカルで開きます）。
 
-`build/survey/index.html` を開きます。AIに任せる場合は以下を使えます。
+- 右側一覧の **Under** をクリック → `1.53 s` の下段通過に移動
+- 上部の **Side** で上下段の違い、**Orbit** で全体、下部の **Play** で連続再生を確認
 
-> private/course.ply は学習済みです。再学習せず、上方向と地面、縮尺を確認し、ゲート候補を出してください。実寸と通過順に根拠がなければ未確定のまま見せてください。ゲームへの登録はまだ不要です。
+ゲーム本体・GPU・外部APIキーはデモに不要です。付属の架空コースでは、上を越えて反転し、同じ位置の下段を逆向きに抜けるラインを検査できます。
 
-撮影は360度カメラを推奨します。スマホ単独での復元は検証中です。出来上がったコースは下の「VelociDroneで飛ばす」から確認できます。
+---
 
-このリポジトリを開くと、Codexが手元の資料を調べ、測量やコース作成を進められます。付属の架空コースでは、上を越えて反転し、同じ位置の下段を逆向きに抜けるラインを検査できます。ゲーム、GPU、外部APIキーはデモに不要です。
+## 2. 手元の素材からルートを選ぶ
 
-| 手元の資料 | できること |
-|---|---|
-| Y-up の3DGS PLY | 高さを絞った俯瞰図を生成し、クリックした地点のX・Zを読む |
-| カメラ姿勢と対応点、または測量済み座標 | 三角測量、基準距離での縮尺合わせ、開口4隅からの向き・寸法計算 |
-| ゲート・旗・構造物の配置 | 標準部品用の中間JSONと、回転・上面・側面表示付き3Dプレビューを生成 |
-| 同じ座標系の飛行軌跡CSV | 通過順、逆走、開口の余裕、接触候補、時刻の欠損を検査 |
-| 上下に抜ける四角い開口 | [水平枠も検出する `--horizontal`](docs/gates.md)。上昇・下降は軌跡で判定 |
-| 360度撮影のSfMデータとHDZero Nano 90 | [生DVRから確認用の位置を推定](docs/raw-dvr.md)。昼間・左右黒帯付きの4:3映像で検証。欠測あり |
-| ゲート候補＋DVRの位置推定結果 | [通過ゲートの自動選別、順序・向きの推定、手元の動画での確認](docs/dvr.md) |
-| iPhoneなどの通常動画、2:1全天球動画、同期した魚眼ペア | [Spirulaの導入・撮影・3DGS学習・評価](docs/video.md)を共通CLIで実行。DVRは通過方向の照合にも利用 |
-| 同一会場の複数の通常動画 | `--takes` で撮影ごとの画角を推定し、一つの座標系に統合 |
-| 上方向と縮尺の分かる点群 | [ゲート候補の検出・順序と方向の確認](docs/gates.md)。別途SciPyを使用 |
+| 手元にあるもの | 最初にやること | ガイド |
+|---|---|---|
+| **学習済み 3DGS / 点群（`.ply`）** | 元動画・Spirula・再学習は不要。向き・実寸・地面を確認し、ゲート候補を出す | [学習済みモデルから始める](docs/existing.md) |
+| **スマホ動画・360度動画** | Spirula を Kit 内に導入し、短区間で品質確認してから 3DGS を学習する（360度カメラ推奨、スマホ単独は検証中） | [動画から3DGSを作る](docs/video.md) |
+| **飛行軌跡CSV・DVR映像** | 通過ゲート・順序・進行方向を推定し、手元のMP4映像と見比べて確定する | [DVR照合](docs/dvr.md) / [HDZero生DVR測位](docs/raw-dvr.md) |
+| **設計済みコース（`course.json`）** | 3Dプレビューで接触・逆走を検査し、任意で Windows 版 VelociDrone に新規1件登録する | [VelociDroneで飛ばす](docs/veloci.md) |
 
-> 検出した候補と同じ座標系のDVR軌跡を使って、通過順と進行方向を推定して。複数周で一致した通過と、欠損・逆向き・順序が曖昧な箇所を分けて、映像を確認できる画面にして。
+---
 
-> private/ のスマホ動画は同じコースを別々に歩いたものです。--takes で統合して、各動画の登録率と撮影範囲を確認してください。実測した縮尺とゲートの寸法を使って候補を検出し、DVRで順序と向きを確認できるようにしてください。
+## 3. セットアップと初回デモ（日本語）
 
-## 動画から始める / Start with video
-
-> private/ の動画を確認し、必要ならSpirulaをKit内に導入。短い区間で3DGSを作り、実写と再描画の比較、抜けた区間、縮尺の根拠を報告して。問題があれば原因を調べて再試験し、適した素材で全体の学習まで進めて。公開やゲーム登録はしないで。
-
-Use [the video workflow](docs/video.md) with a local coding agent or manually. Supply one normal phone video or use `--projection equirect` for a stitched panorama. Only the GPU workflow needs Spirula.
-
-**VelociDroneで飛ばす**　[部品の使い方・Skyloopデモ・新規登録と復旧](docs/veloci.md)。通常のビルドではゲームのデータを変更しません。対応するWindows版では、任意の登録ツールが保存DBのバックアップ後にローカルコースを1件追加します。公式のインポート機能ではありません。ゲーム内の接触と計時は試走で確認してください。
-
-## インストール前に試す
-
-[examples/demo.html](examples/demo.html) をダウンロードしてブラウザで開き、右側の Under を押してみてください。1.53秒の下段通過に移動します。Side で上下の違い、Orbit で全体、Play で続きが確認できます。GitHubのファイル表示ではHTMLのソースが開きます。
-
-## 自分のCodexで始める
-1. リポジトリを取得し、AGENTS.md のあるフォルダをCodexで開きます。作業用の private フォルダを作り、自分で使用できる素材を置きます。公開用Gitには含めません。
-2. 以下をそのまま依頼できます。Skillが候補に出ない場合は [SKILL.md](.agents/skills/reconstruct-fpv-course/SKILL.md) を指定してください。
-
-> $reconstruct-fpv-course まず付属デモを検査して。その後、private にある現地の3DGSとDVRからコースを復元したい。撮影範囲と縮尺の根拠を確認し、最初の2門で試してから全体に進めて。推定箇所と要確認の向きを一覧にし、HTMLで見せて。
-
-3. 開口、向き、進入と周回、装飾の順で確認します。[撮影・検証のコツ](docs/field.md) を参照。素材不足の段階では不明点を残します。
-
-## English quick start
-
-Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently.
-
-Use Python 3.11 or 3.12. From the repository root create a virtual environment and activate it using the command for your shell.
+Python **3.11 または 3.12** を使用します（リポジトリ直下で実行）。
 
 ```sh
 python -m venv .venv
@@ -70,21 +40,123 @@ python -m venv .venv
 source .venv/bin/activate
 ```
 
-Run the following once per new output directory. If activation is unavailable on Windows, replace python with .\.venv\Scripts\python.exe after setup.
+> Windows でスクリプト実行ポリシーにより有効化できない場合は、以降の `python` を `.\.venv\Scripts\python.exe` に置き換えて実行できます。
+
+依存パッケージをインストールします（迷ったら全機能入りの `requirements-all.txt` が簡単です）。
 
 ```sh
+# 最小構成（測量・コース生成・3Dプレビュー・動画パイプライン）
 python -m pip install -r requirements.txt
+# ゲート自動検出まで使う場合（+ SciPy）
+python -m pip install -r requirements-gates.txt
+# 全機能まとめて導入（+ OpenCV / 生DVR測位）
+python -m pip install -r requirements-all.txt
+```
+
+環境チェックと付属デモの実行（出力先 `--out` には毎回新しいフォルダ名を指定します）：
+
+```sh
+python pipeline.py doctor
 python course.py measure examples/survey.json --out build/survey
 python course.py build examples/course.json --path examples/flight.csv --out build/demo
 python -m unittest discover -s tests -v
 ```
 
-Open **build/demo/index.html** in a desktop browser. Drag to rotate, use Side to separate the upper and lower gate, then click Under to seek to 1.53 s. Expect **pass** and six crossings. Change the Under normal to [0,0,1] in a copy and rebuild into another folder. Expect **review** with a reverse warning. The demo uses synthetic data only.
+`build/demo/index.html` をブラウザで開いて確認します。  
+学習済みPLYから始める場合は、セットアップ後に以下を実行して `build/model-survey/index.html` を開きます：
 
-To measure a real course, see [input formats and examples](docs/format.md). The HTML includes coordinates and the supplied path. Treat it as private until reviewed. The command-line programs work offline after installation. Using an AI agent may send selected context to its provider. Check your workspace and recording permissions.
+```sh
+python existing.py private/course.ply --out build/model-survey
+```
+
+保存した `calibration.json` はそのまま `plan.py --calibration` や `detect.py --calibration` に渡せ、ゲート確認画面やDVR確認画面の保存JSONから `python course.py draft <reviewed.json> --out build/draft` で `course.json` の雛形を作れます。
+
+---
+
+## 4. AIエージェントに任せる（Codex / Claude Code / Gemini CLI）
+
+1. リポジトリを取得し、`AGENTS.md` のあるフォルダを Codex 等で開きます。
+2. 作業用の `private/` フォルダを作り、自分で使用権のある素材を置きます（`.gitignore` 対象のため公開Gitには含まれません）。
+3. 目的に応じて、以下の依頼文をそのまま使えます（Skillが候補に出ない場合は [SKILL.md](.agents/skills/reconstruct-fpv-course/SKILL.md) を指定してください）。
+
+**まずはデモと手元資料の確認から：**
+
+> $reconstruct-fpv-course まず付属デモを検査して。その後、private にある現地の3DGSとDVRからコースを復元したい。撮影範囲と縮尺の根拠を確認し、最初の2門で試してから全体に進めて。推定箇所と要確認の向きを一覧にし、HTMLで見せて。
+
+**学習済み 3DGS（`.ply`）から始める：**
+
+> private/course.ply は学習済みです。再学習せず、上方向と地面、縮尺を確認し、ゲート候補を出してください。実寸と通過順に根拠がなければ未確定のまま見せてください。ゲームへの登録はまだ不要です。
+
+**動画から 3DGS を作る：**
+
+> private/ の動画を確認し、必要ならSpirulaをKit内に導入。短い区間で3DGSを作り、実写と再描画の比較、抜けた区間、縮尺の根拠を報告して。問題があれば原因を調べて再試験し、適した素材で全体の学習まで進めて。公開やゲーム登録はしないで。
+
+**複数のスマホ動画（別テイク）を統合して候補を出す：**
+
+> private/ のスマホ動画は同じコースを別々に歩いたものです。--takes で統合して、各動画の登録率と撮影範囲を確認してください。実測した縮尺とゲートの寸法を使って候補を検出し、DVRで順序と向きを確認できるようにしてください。
+
+**DVR軌跡から通過順・方向を推定して確認画面を作る：**
+
+> 検出した候補と同じ座標系のDVR軌跡を使って、通過順と進行方向を推定して。複数周で一致した通過と、欠損・逆向き・順序が曖昧な箇所を分けて、映像を確認できる画面にして。
+
+開口 → 向き → 進入と周回 → 装飾の順で確認します。[撮影・検証のコツ](docs/field.md) も参照してください。
+
+---
+
+## 5. 主なコマンド早見表
+
+| コマンド | 役割 | 追加依存 |
+|---|---|---|
+| `python existing.py <model.ply> --out <dir>` | 学習済みPLYの上方向・縮尺・地面を対話確認し、`calibration.json` を書き出す | なし |
+| `python plan.py <model.ply> --calibration ... --bounds ... --out <dir>` | 高さを絞った俯瞰図を作り、クリックで X, Z 座標を読む | なし |
+| `python pipeline.py doctor / install / inspect / run / assess` | 環境診断、Spirula導入、動画（単体・360度・複数テイク）の3DGS学習・評価 | なし（GPU学習時のみSpirula） |
+| `python detect.py <model.ply> --calibration ... --span ... --height ... --out <dir>` | 直立・水平（`--horizontal`）のゲート候補検出と確認HTML生成 | `requirements-gates.txt` |
+| `python raw_dvr.py <survey> <video> ... --out <dir>` | 360度SfM地図と HDZero Nano 90 生DVRから確認用軌跡CSVを生成（昼間4:3検証済・欠測あり） | `requirements-dvr.txt` |
+| `python dvr_path.py <images.bin> ... --out <flight.csv>` | SfM登録済みカメラ姿勢から時刻付き軌跡CSVを作成 | なし |
+| `python infer.py <candidates.json> --path/--lap ... --out <dir>` | 複数周の軌跡から通過順・向きを推定し、手元動画付き確認HTMLを生成 | なし |
+| `python course.py measure / draft / build <json> --out <dir>` | 三角測量、`reviewed-*.json` から `course.json` 雛形作成、コースJSON検証と3Dプレビュー生成 | なし |
+| `python veloci.py catalog / check / install / verify ...` | Windows版 VelociDrone への安全なローカル1件登録（公式インポート機能ではありません） | なし |
+
+---
+
+## English quick start
+
+Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
+
+Use Python 3.11 or 3.12. From the repository root create and activate a virtual environment:
+
+```sh
+python -m venv .venv
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install dependencies (`requirements.txt` for core, or `requirements-all.txt` for gate detection and raw DVR localization too). Run the following once per new output directory. If activation is unavailable on Windows, replace `python` with `.\.venv\Scripts\python.exe` after setup.
+
+```sh
+python -m pip install -r requirements.txt
+python pipeline.py doctor
+python course.py measure examples/survey.json --out build/survey
+python course.py build examples/course.json --path examples/flight.csv --out build/demo
+python -m unittest discover -s tests -v
+```
+
+Open **build/demo/index.html** in a desktop browser. Drag to rotate, use Side to separate the upper and lower gate, then click Under to seek to 1.53 s. Expect **pass** and six crossings. Change the Under normal to `[0,0,1]` in a copy and rebuild into another folder. Expect **review** with a reverse warning. The demo uses synthetic data only.
+
+Already have a trained PLY? Skip training and open the local survey page:
+
+```sh
+python existing.py private/course.ply --out build/model-survey
+```
+
+To measure a real course, see [input formats and examples](docs/format.md). Generated HTML embeds coordinates and the supplied path; treat it as private until reviewed. CLI programs work offline after installation. Using an AI agent may send selected context to its provider. Check your workspace and recording permissions.
+
+---
 
 ## Status & license
 
-Early preview. Prefer 360 capture. Phone-only reconstruction is experimental. Includes a Spirula Studio adapter, [gate review](docs/gates.md), a repository skill and an optional [local VelociDrone installer](docs/veloci.md) for compatible Windows profiles. No simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI. MIT covers the Kit's own code and instructions. Third-party software remains subject to its own terms.
+Early preview. Prefer 360 capture. Phone-only reconstruction is experimental. Includes a Spirula Studio adapter, [gate review](docs/gates.md), a repository skill and an optional [local VelociDrone installer](docs/veloci.md) for compatible Windows profiles. No simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI.
 
 [MIT](LICENSE) applies to this kit and its synthetic fixtures. Third-party applications, user footage and dependencies retain their own terms.

@@ -3,12 +3,12 @@
 Units after calibration are metres, seconds and degrees. XYZ, Y up. The default front is +Z, right +X. All examples are synthetic and use UTF-8. Each CLI run requires a **new** output folder.
 
 ## 1 · Optional point-cloud inspection
-For a [trained model](existing.md) use existing.py first. Optional plan.py and detect.py parameters are shared. The aligned coordinates are (x,y,z) for y-up, (x,-y,-z) for spirula and (x,z,-y) for z-up. Multiply by --meters-per-unit and then subtract --ground from the new Y. With calibration, bounds and clicks are in aligned metres. Without calibration they remain in source units.
+For a [trained model](existing.md) use existing.py first. Optional plan.py and detect.py parameters are shared, and both accept `--calibration calibration.json` exported from the existing.py survey page. The aligned coordinates are (x,y,z) for y-up, (x,-y,-z) for spirula and (x,z,-y) for z-up. Multiply by --meters-per-unit and then subtract --ground from the new Y. With calibration (`--calibration` or `--frame`/`--meters-per-unit`/`--ground`), bounds and clicks are in aligned metres. Without calibration they remain in source units.
 
 ```sh
 python plan.py private/course.ply --bounds -55 55 -1 4 -50 50 --pixels 1600 --out build/map
 ```
-Bounds are xmin xmax ymin ymax zmin zmax in **source units**. Adjust them to your site. Requires a vertex-first binary little-endian PLY with x y z, float/double/uchar properties. Uses the highest point per pixel and SH DC, RGB or relative height. Skips opacity logits below −3. This is a sparse projection of centres. Holes do not prove clear air. Use a narrow ground band for lines and a second band for posts. The map has +Z at the top. Clicks in index.html list X,Z for manual copying until reload. map.json records scale and the upper-left pixel centre. Measure height independently.
+Bounds are `xmin xmax ymin ymax zmin zmax` in the active coordinate frame (source units when no calibration options are supplied, or aligned metres when calibrated). Adjust them to your site. Requires a vertex-first binary little-endian PLY with x y z, float/double/uchar properties. Uses the highest point per pixel and SH DC, RGB or relative height. Skips opacity logits below −3. This is a sparse projection of centres. Holes do not prove clear air. Use a narrow ground band for lines and a second band for posts. The map has +Z at the top. Clicks in index.html list X,Z for manual copying until reload. map.json records scale and the upper-left pixel centre. Measure height independently.
 
 ## 2 · Optional calibration
 See [survey.json](../examples/survey.json). Each point is either raw [x,y,z] or a dictionary of camera IDs to [u,v] observations. Use image fractions from top left, u right and v down. Cameras require position, forward and up in one Y-up frame. Use projection "360" for a levelled or pose-calibrated equirectangular panorama centred on forward. For rectified pinhole frames use "pinhole", horizontal field of view hfov in degrees, aspect width/height and centred principal point. Raw fisheyes require rectification. Two lenses with the same optical centre do not give usable parallax. Check poses and reprojections using extra views.
@@ -25,6 +25,8 @@ python course.py build private/fit.json --points build/survey/points.json --path
 The fit rejects a direction hint over roughly 60° from either normal and a corner residual above 5% of the smaller dimension. For irregular gates measure the usable rectangle and model other geometry with blocks. Never silently square up a leaning post.
 
 ## 3 · Layout
+To start from `reviewed-gates.json` (from `detect.py`) or `reviewed-passes.json` (from `infer.py`), generate a starter project and checklist with `python course.py draft <reviewed.json> [--opening W H] --out build/draft`, then replace provisional start/opening values with measured data.
+
 - version = 1. start.position is the launch grid pivot. start.forward is projected onto the horizontal plane.
 - gates in timing order. Each id is unique. center is the opening centre, opening is [clear width, clear height], normal points in the required direction, optional up defaults to [0,1,0]. Local right is up cross normal. The right-handed basis is orthonormalized. Alternatively use corners as above.
 - kind is arch (posts and top), frame (four sides), or plane (timing only). Frame members extend outside the opening. thickness defaults to 0.12 m. Colors are black white red orange yellow green cyan blue purple pink redpink lightblue darkgreen.

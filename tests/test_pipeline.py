@@ -192,3 +192,10 @@ class Adapter(unittest.TestCase):
         self.assertEqual(p.assess(m, self.root)["status"], "visual_review_required")
         self.assertEqual(p.assess(m, self.root, min_ssim=0.9)["status"], "hold")
         self.assertFalse(p.assess(m, self.root)["metric_geometry_verified"])
+
+    def test_doctor_capabilities(self):
+        info = p.doctor(None)
+        self.assertIn("optional_packages", info)
+        self.assertIn("capabilities", info)
+        self.assertTrue(info["capabilities"]["core_survey_and_course"])
+        self.assertFalse(info["capabilities"]["video_training"])

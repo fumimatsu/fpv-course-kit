@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from survey import number, require
+from survey import friendly_error, number, require
 
 
 def records(path):
@@ -137,5 +137,5 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, KeyError, TypeError, struct.error, OSError) as e:
-        print(json.dumps({"error": str(e)}), file=sys.stderr)
+        print(json.dumps({"error": friendly_error(e)}), file=sys.stderr)
         sys.exit(1)

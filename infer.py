@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from course import path_csv
-from survey import number, require, vec
+from survey import friendly_error, number, require, vec
 
 
 def crossings(
@@ -376,5 +376,5 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, TypeError, KeyError, IndexError, OSError, csv.Error) as e:
-        print(json.dumps({"error": str(e)}), file=sys.stderr)
+        print(json.dumps({"error": friendly_error(e)}), file=sys.stderr)
         sys.exit(1)
