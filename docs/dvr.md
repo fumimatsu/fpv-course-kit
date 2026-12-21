@@ -1,6 +1,6 @@
 # DVRとゲートの対応付け / Infer passes
 
-[検出結果](gates.md)と同じ座標系の飛行軌跡から、機体が通過した可能性の高いゲート、順番、進行方向を求めます。入力は candidates.json と t,x,y,z のCSVです。動画は通過前後の確認に使います。生の動画だけから位置を求める処理は含みません。
+[検出結果](gates.md)と同じ座標系の飛行軌跡から、機体が通過した可能性の高いゲート、順番、進行方向を求めます。入力は candidates.json と t,x,y,z のCSVです。対応する360度地図があれば、[HDZero生DVRから確認用CSVを作る](raw-dvr.md)こともできます。
 
 ## 1. 軌跡を準備 / Registered track
 

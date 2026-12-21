@@ -5,6 +5,7 @@ description: Install Spirula locally, train and assess 3DGS from phone or 360 vi
 
 # Restore the course the pilot actually flew
 
+For unregistered HDZero Nano 90 DVR, check [raw localization](../../../docs/raw-dvr.md) first. Confirm the dual-fisheye survey and pillarbox crop, mask and camera tilt. Present quality.json and omitted intervals with the review track. Never treat motion estimates as independent confirmation of a gate.
 For DVR-guided gate selection read [the flight guide](../../../docs/dvr.md). Use dvr_path.py when registered poses exist and infer.py on aligned trajectories. Validate inferred passes against footage, paying attention to unsupported or conflicting pairs. Keep a separate uncorrected path for verification.
 For vertical travel through a square frame, add --horizontal to detect.py. Check the plane height and neighbouring shafts. Review opposite_gap_conflict against the recording before assigning direction.
 

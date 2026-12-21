@@ -1,4 +1,5 @@
 # FPV Course Kit
+- For raw HDZero localization follow [docs/raw-dvr.md](docs/raw-dvr.md). Check camera, mask, scale, ground and timestamps. Preserve omitted intervals. Run the optional tests with requirements-dvr.txt.
 - For registered DVR paths use [docs/dvr.md](docs/dvr.md). Check coordinates, time origin and lap windows before inference. Keep the independent flight evidence separate from gate-snapped paths. Do not silently complete missing segments.
 - Use --takes for overlapping independent phone recordings. For gate proposals use [docs/gates.md](docs/gates.md). Verify frame, scale, direction, sequence and clear dimensions separately. Run the detector tests with requirements-gates.txt when changing detection.
 - For local video, follow [docs/video.md](docs/video.md) with any agent or terminal. Check tools and permissions, choose projection by inspecting the recording, test a moving segment, review quality and scale separately, then expand within the requested scope. Install only required dependencies locally. Report failures and give reproducible commands.
