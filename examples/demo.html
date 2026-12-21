@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPV Course Kit · Flight review</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1420;color:#eaf3ff;font:15px system-ui;margin:0}
+header,footer,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer{padding:16px 22px;background:#112130}header strong{margin-right:auto;font-size:18px}
+button{font:inherit;color:inherit;background:#1a3146;border:1px solid #355068;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#265873}main{display:grid;grid-template-columns:1fr 310px}
+canvas{width:100%;height:calc(100dvh - 144px);min-height:340px;touch-action:none;cursor:grab}
+aside{padding:18px;background:#101d2b;overflow:auto;max-height:calc(100dvh - 144px)}
+h2{font-size:14px;letter-spacing:1px;color:#90a8bc;text-transform:uppercase}
+p{line-height:1.6;color:#b3c7d8;overflow-wrap:anywhere}#status{color:#ffc16f;font-weight:700}#status.pass{color:#6ee7ce}
+#events button{display:grid;grid-template-columns:1fr auto auto;gap:12px;text-align:left;width:100%;margin-bottom:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#events button.warn,#warnings{color:#ffab98}input{flex:1;min-width:100px;accent-color:#5adbd3}output{font-variant-numeric:tabular-nums}
+@media(max-width:740px){main{display:block}canvas{height:48dvh}aside{max-height:none}footer{position:sticky;bottom:0}header,footer{padding:10px}button{font-size:13px}}
+</style>
+<header><strong>FPV Course Kit</strong><nav><button id="orbit">Orbit</button><button id="top">Top</button><button id="side">Side</button><button id="labels" aria-pressed="true">Labels</button></nav></header>
+<main><canvas aria-label="Course inspection. Drag to rotate and scroll to zoom."></canvas>
+<aside><div id="status"></div><p id="warnings"></p><h2>Expected crossings</h2><p id="route"></p>
+<h2>Time · plane · edge margin</h2><div id="events"></div><p>Click a crossing to seek. Arrows show the required direction. Drag to rotate, scroll to zoom.</p>
+<p>Screening only. Contact checks use expanded boxes. The ground and launch pad are excluded.</p></aside></main>
+<footer><button id="play">Play</button><input aria-label="Flight time" type="range" step=".001"><output></output></footer>
+<script>
+'use strict';
+const data={
+  "faces": [
+    {
+      "id": "Entry",
+      "center": [
+        0.0,
+        1.0,
+        2.0
+      ],
+      "normal": [
+        -0.0,
+        -0.0,
+        1.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "right": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "half": [
+        1.5,
+        1.0
+      ]
+    },
+    {
+      "id": "A",
+      "center": [
+        0.0,
+        1.0,
+        4.0
+      ],
+      "normal": [
+        -0.0,
+        -0.0,
+        1.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "right": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "half": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "id": "Over",
+      "center": [
+        0.0,
+        3.5,
+        10.0
+      ],
+      "normal": [
+        -0.0,
+        -0.0,
+        1.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "right": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "half": [
+        1.5,
+        1.0
+      ]
+    },
+    {
+      "id": "Under",
+      "center": [
+        0.0,
+        1.3,
+        10.0
+      ],
+      "normal": [
+        -0.0,
+        -0.0,
+        -1.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "right": [
+        -1.0,
+        -0.0,
+        -0.0
+      ],
+      "half": [
+        1.2,
+        1.0
+      ]
+    },
+    {
+      "id": "Turn",
+      "center": [
+        5.0,
+        1.5,
+        5.0
+      ],
+      "normal": [
+        -0.0,
+        -0.0,
+        -1.0
+      ],
+      "up": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "right": [
+        -1.0,
+        -0.0,
+        -0.0
+      ],
+      "half": [
+        1.5,
+        1.5
+      ]
+    }
+  ],
+  "boxes": [
+    {
+      "id": "A",
+      "center": [
+        -1.06,
+        1.0,
+        4.0
+      ],
+      "axes": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        0.12,
+        2.0,
+        0.12
+      ],
+      "color": "cyan"
+    },
+    {
+      "id": "A",
+      "center": [
+        1.06,
+        1.0,
+        4.0
+      ],
+      "axes": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        0.12,
+        2.0,
+        0.12
+      ],
+      "color": "cyan"
+    },
+    {
+      "id": "A",
+      "center": [
+        0.0,
+        2.06,
+        4.0
+      ],
+      "axes": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        2.24,
+        0.12,
+        0.12
+      ],
+      "color": "cyan"
+    },
+    {
+      "id": "Under",
+      "center": [
+        1.26,
+        1.3,
+        10.0
+      ],
+      "axes": [
+        [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      ],
+      "size": [
+        0.12,
+        2.0,
+        0.12
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "Under",
+      "center": [
+        0.0,
+        0.24,
+        10.0
+      ],
+      "axes": [
+        [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      ],
+      "size": [
+        2.64,
+        0.12,
+        0.12
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "Under",
+      "center": [
+        -1.26,
+        1.3,
+        10.0
+      ],
+      "axes": [
+        [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      ],
+      "size": [
+        0.12,
+        2.0,
+        0.12
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "Under",
+      "center": [
+        0.0,
+        2.36,
+        10.0
+      ],
+      "axes": [
+        [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      ],
+      "size": [
+        2.64,
+        0.12,
+        0.12
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "Flag",
+      "center": [
+        3.35,
+        1.4,
+        5.0
+      ],
+      "axes": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "size": [
+        0.12,
+        2.8,
+        0.35
+      ],
+      "color": "pink"
+    }
+  ],
+  "start": {
+    "position": [
+      0,
+      0.16,
+      0
+    ],
+    "forward": [
+      0,
+      0,
+      1
+    ]
+  },
+  "report": {
+    "status": "pass",
+    "expected": [
+      "Entry",
+      "A",
+      "Over",
+      "Under",
+      "Turn",
+      "A"
+    ],
+    "events": [
+      {
+        "t": 0.2,
+        "id": "Entry",
+        "forward": true,
+        "margin_m": 1.0
+      },
+      {
+        "t": 0.4,
+        "id": "A",
+        "forward": true,
+        "margin_m": 1.0
+      },
+      {
+        "t": 0.9,
+        "id": "Over",
+        "forward": true,
+        "margin_m": 1.0
+      },
+      {
+        "t": 1.533333,
+        "id": "Under",
+        "forward": true,
+        "margin_m": 1.0
+      },
+      {
+        "t": 2.1,
+        "id": "Turn",
+        "forward": true,
+        "margin_m": 1.5
+      },
+      {
+        "t": 2.9,
+        "id": "A",
+        "forward": true,
+        "margin_m": 1.0
+      }
+    ],
+    "warnings": [],
+    "radius_m": 0.15,
+    "max_gap_s": 0.25
+  },
+  "path": [
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ],
+    [
+      0.2,
+      0.0,
+      1.0,
+      2.0
+    ],
+    [
+      0.4,
+      0.0,
+      1.0,
+      4.0
+    ],
+    [
+      0.6,
+      0.0,
+      2.0,
+      6.0
+    ],
+    [
+      0.8,
+      0.0,
+      3.5,
+      9.0
+    ],
+    [
+      1.0,
+      0.0,
+      3.5,
+      11.0
+    ],
+    [
+      1.2,
+      0.0,
+      2.7,
+      13.0
+    ],
+    [
+      1.4,
+      0.0,
+      1.3,
+      12.0
+    ],
+    [
+      1.6,
+      0.0,
+      1.3,
+      9.0
+    ],
+    [
+      1.8,
+      2.0,
+      1.5,
+      7.0
+    ],
+    [
+      2.0,
+      5.0,
+      1.5,
+      6.0
+    ],
+    [
+      2.2,
+      5.0,
+      1.5,
+      4.0
+    ],
+    [
+      2.4,
+      4.0,
+      1.0,
+      2.0
+    ],
+    [
+      2.6,
+      2.0,
+      1.0,
+      2.6
+    ],
+    [
+      2.8,
+      0.0,
+      1.0,
+      3.0
+    ],
+    [
+      3.0,
+      0.0,
+      1.0,
+      5.0
+    ]
+  ]
+}, {boxes,faces,path,report}=data;
+const el=id=>document.getElementById(id), canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const slider=document.querySelector('input'), label=document.querySelector('output');
+const colors={black:'#475460',white:'#eee',red:'#ed5367',orange:'#ff914a',yellow:'#ffdc5e',green:'#46bf75',cyan:'#4adde1',blue:'#4399fb',purple:'#b27dfa',pink:'#fb76bf',redpink:'#fb577f',lightblue:'#9bd2ff',darkgreen:'#287449'};
+const sum=(p,v,t=1)=>p.map((x,i)=>x+t*v[i]);
+const points=[data.start.position,...path.map(p=>p.slice(1)),...faces.map(f=>f.center)];
+const polys=[];
+for(const b of boxes){
+ const corners=Array.from({length:8},(_,k)=>b.axes.reduce((p,v,i)=>sum(p,v,b.size[i]*((k>>i)&1 ? .5 : -.5)),b.center));
+ points.push(...corners);
+ for(const ids of [[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[0,2,6,4],[1,3,7,5]])
+   polys.push([ids.map(i=>corners[i]),colors[b.color]]);
+}
+for(const f of faces){
+ f.rect=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>sum(sum(f.center,f.right,i*f.half[0]),f.up,j*f.half[1]));
+ points.push(...f.rect);
+}
+const bounds=[0,1,2].map(i=>points.reduce(([a,b],p)=>[Math.min(a,p[i]),Math.max(b,p[i])],[Infinity,-Infinity]));
+const origin=bounds.map(([a,b])=>(a+b)/2), span=Math.max(1,Math.hypot(...bounds.map(([a,b])=>b-a)));
+let yaw=-.55,pitch=.52,zoom=1,show=true,drag=null,playing=false,last=0;
+const start=path.length?path[0][0]:0,end=path.length?path.at(-1)[0]:0;
+slider.min=start;slider.max=end;slider.value=start;slider.disabled=el('play').disabled=!path.length;
+el('status').className=report.status;el('status').textContent='Route check · '+report.status.toUpperCase();
+el('warnings').textContent=report.warnings.join(' / ');el('route').textContent=report.expected.join(' → ');
+for(const e of report.events){
+ const b=document.createElement('button');
+ if(!e.forward||e.margin_m<=report.radius_m)b.className='warn';
+ for(const v of [e.id+(e.forward?'':' ↺'),e.t.toFixed(2)+' s',e.margin_m.toFixed(2)+' m']){
+  const s=document.createElement('span');s.textContent=v;b.append(s);
+ }
+ b.onclick=()=>{stopPlay();slider.value=e.t;draw()};el('events').append(b);
+}
+function draw(){
+ const W=canvas.clientWidth,H=canvas.clientHeight,ratio=Math.min(devicePixelRatio,2);
+ canvas.width=W*ratio;canvas.height=H*ratio;ctx.scale(ratio,ratio);
+ const k=zoom*.9*Math.min(W,H)/span,c=Math.cos(yaw),s=Math.sin(yaw),u=Math.sin(pitch),v=Math.cos(pitch);
+ function proj(p){
+  const [x,y,z]=sum(p,origin,-1),d=x*s+z*c;
+  return [W/2+k*(x*c-z*s),H/2-k*(y*v+d*u),d*v-y*u];
+ }
+ function line(pts,color,width=1,fill=null){
+  ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+  ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+ }
+ function text(p,t,color){
+  ctx.font='bold 13px system-ui';ctx.strokeStyle='#08111f';ctx.lineWidth=4;ctx.strokeText(t,...p.slice(0,2));
+  ctx.fillStyle=color;ctx.fillText(t,...p.slice(0,2));
+ }
+ const step=Math.pow(10,Math.floor(Math.log10(span/3)));
+ for(let i=-20;i<=20;i++){
+  const x=Math.round(origin[0]/step)*step+i*step,z=Math.round(origin[2]/step)*step+i*step;
+  line([proj([x,0,origin[2]-span*2]),proj([x,0,origin[2]+span*2])],'#1b3044');
+  line([proj([origin[0]-span*2,0,z]),proj([origin[0]+span*2,0,z])],'#1b3044');
+ }
+ const sorted=polys.map(([pts,color])=>{const a=pts.map(proj);return [a,color,a.reduce((n,p)=>n+p[2],0)]});
+ for(const [a,color] of sorted.sort((a,b)=>b[2]-a[2]))line(a,'#0b1a29',.7,color);
+ if(path.length)line(path.map(p=>proj(p.slice(1))),'#ffdc65',2);
+ if(show)text(proj(data.start.position),'START','#f8faff');
+ for(const f of faces){
+  const a=proj(f.center),b=proj(sum(f.center,f.normal,1.1)),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  line(f.rect.map(proj),'#75ecd8',1,'#55dabb24');line([a,b],'#8cf4eb',2);
+  for(const q of [-.5,.5])line([b,[b[0]-8*Math.cos(ang+q),b[1]-8*Math.sin(ang+q)]],'#8cf4eb',2);
+  if(show)text([a[0]+6,a[1]-9],f.id,'white');
+ }
+ text([16,26],'Grid '+Number(step.toPrecision(3))+' m','#adc5d6');
+ label.textContent=path.length?Number(slider.value).toFixed(2)+' / '+end.toFixed(2)+' s':'No flight';
+ if(path.length){
+  const t=Number(slider.value),i=path.findIndex(p=>p[0]>=t),a=path[Math.max(0,i-1)],b=path[i]||path.at(-1);
+  const p=proj(sum(a.slice(1),sum(b.slice(1),a.slice(1),-1),(t-a[0])/(b[0]-a[0]||1)));
+  ctx.beginPath();ctx.arc(p[0],p[1],6,0,Math.PI*2);ctx.fillStyle='#ffab2f';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2;ctx.stroke();
+ }
+}
+function stopPlay(){playing=false;el('play').textContent='Play'}
+function tick(now){
+ if(!playing)return;
+ slider.value=Math.min(end,+slider.value+(now-last)/1000);last=now;draw();
+ if(+slider.value>=end-.0005)stopPlay();else requestAnimationFrame(tick);
+}
+el('play').onclick=()=>{if(playing)return stopPlay();if(+slider.value>=end-.0005)slider.value=start;
+ playing=true;last=performance.now();el('play').textContent='Pause';requestAnimationFrame(tick)};
+slider.oninput=draw;
+for(const [id,y,p] of [['orbit',-.55,.52],['top',0,Math.PI/2],['side',Math.PI/2,0]])
+ el(id).onclick=()=>{yaw=y;pitch=p;zoom=1;draw()};
+el('labels').onclick=()=>{show=!show;el('labels').setAttribute('aria-pressed',String(show));draw()};
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onpointermove=e=>{if(drag){yaw+=(e.clientX-drag[0])*.008;pitch=Math.max(-1.57,Math.min(1.57,pitch+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];draw()}};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.4,Math.min(12,zoom*Math.exp(-e.deltaY*.001)));draw()};
+window.onresize=draw;draw();
+</script></html>

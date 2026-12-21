@@ -1,0 +1,4 @@
+interface:
+  display_name: "FPV Course Kit"
+  short_description: "Reconstruct FPV gates and check flight paths"
+  default_prompt: "Use $reconstruct-fpv-course to reconstruct my course from local survey data and verify the gate sequence."

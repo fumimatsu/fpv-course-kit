@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "start": {"position":[0,0.16,0],"forward":[0,0,1]},
+  "entry_count": 1,
+  "gates": [
+    {"id":"Entry","kind":"plane","center":[0,1,2],"normal":[0,0,1],"opening":[3,2]},
+    {"id":"A","kind":"arch","center":[0,1,4],"normal":[0,0,1],"opening":[2,2],"color":"cyan"},
+    {"id":"Over","kind":"plane","center":[0,3.5,10],"normal":[0,0,1],"opening":[3,2]},
+    {"id":"Under","kind":"frame","center":[0,1.3,10],"normal":[0,0,-1],"opening":[2.4,2],"color":"orange"},
+    {"id":"Turn","kind":"plane","center":[5,1.5,5],"normal":[0,0,-1],"opening":[3,3]}
+  ],
+  "blocks":[
+    {"id":"Flag","center":[3.35,1.4,5],"size":[0.12,2.8,0.35],"normal":[0,0,1],"color":"pink"}
+  ]
+}

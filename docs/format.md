@@ -1,0 +1,38 @@
+# Input and output contract · v1
+
+Units after calibration are metres, seconds and degrees. XYZ, Y up. The default front is +Z, right +X. All examples are synthetic and use UTF-8. Each CLI run requires a **new** output folder.
+
+## 1 · Optional point-cloud inspection
+```sh
+python plan.py private/course.ply --bounds -55 55 -1 4 -50 50 --pixels 1600 --out build/map
+```
+Bounds are xmin xmax ymin ymax zmin zmax in **source units**. Adjust them to your site. Requires a vertex-first binary little-endian PLY with x y z, float/double/uchar properties. Uses the highest point per pixel and SH DC, RGB or relative height. Skips opacity logits below −3. This is a sparse projection of centres. Holes do not prove clear air. Use a narrow ground band for lines and a second band for posts. The map has +Z at the top. Clicks in index.html list X,Z for manual copying until reload. map.json records scale and the upper-left pixel centre. Measure height independently.
+
+## 2 · Optional calibration
+See [survey.json](../examples/survey.json). Each point is either raw [x,y,z] or a dictionary of camera IDs to [u,v] observations. Use image fractions from top left, u right and v down. Cameras require position, forward and up in one Y-up frame. Use projection "360" for a levelled or pose-calibrated equirectangular panorama centred on forward. For rectified pinhole frames use "pinhole", horizontal field of view hfov in degrees, aspect width/height and centred principal point. Raw fisheyes require rectification. Two lenses with the same optical centre do not give usable parallax. Check poses and reprojections using extra views.
+
+Run measure as in README. The first baseline point becomes zero, the second defines horizontal +Z. distance_m is the measured **horizontal** distance. points.json stores metric landmarks, source origin, rotation matrix, scale and the largest ray miss per triangulated point. For column vectors use world = scale × rotation × (source − origin). Apply this once to raw DVR positions too. For direction vectors only rotate. A small miss is no guarantee of scale or correct feature identity.
+
+To fit gate A in a copy of [course.json](../examples/course.json), replace the entire A entry with the following. Four IDs go around the inside perimeter from bottom left, bottom right, top right to top left as seen on approach. The normal hints at the direction of travel in aligned coordinates.
+```json
+{"id":"A","kind":"arch","corners":["bl","br","tr","tl"],"normal":[0,0,1],"color":"cyan"}
+```
+```sh
+python course.py build private/fit.json --points build/survey/points.json --path examples/flight.csv --out build/fit
+```
+The fit rejects a direction hint over roughly 60° from either normal and a corner residual above 5% of the smaller dimension. For irregular gates measure the usable rectangle and model other geometry with blocks. Never silently square up a leaning post.
+
+## 3 · Layout
+- version = 1. start.position is the launch grid pivot. start.forward is projected onto the horizontal plane.
+- gates in timing order. Each id is unique. center is the opening centre, opening is [clear width, clear height], normal points in the required direction, optional up defaults to [0,1,0]. Local right is up cross normal. The right-handed basis is orthonormalized. Alternatively use corners as above.
+- kind is arch (posts and top), frame (four sides), or plane (timing only). Frame members extend outside the opening. thickness defaults to 0.12 m. Colors are black white red orange yellow green cyan blue purple pink redpink lightblue darkgreen.
+- entry_count defaults to 0. The first N gates are entry-only. The next gate starts and finishes the lap. Use at least two lap gates. The default check expects all gates followed by the lap start again. For a particular clip, expected can be an array of IDs listing **all physical crossings**, including repeats, entry and overpasses. This does not change the simulator gate flags. Choose this list from independent evidence.
+- blocks are physical obstacles or scenery. Each has id, center, normal, optional up, size [width,height,depth], color. Use a block for a flag pole and a separate plane on the flown side. Preserve flight geometry when adding scenery.
+- Stock layout conventions used here are grid 90, timing plane 88, blocks 2218–2230. Positions are centimetres, local scale values multiplied by 100, rotations rounded WXYZ × 1000. Block and plane pivots lie on their lower faces. The generated layout.json uses local design coordinates. It does not calibrate the game's spawn location or check your game version. It cannot be imported by renaming it.
+
+## 4 · Flight screening
+[flight.csv](../examples/flight.csv) needs t,x,y,z in increasing seconds and aligned metres. Sample before and after each plane. The checker interpolates sign changes inside the encoded openings. Touching a plane and returning to the same side does not count. A segment crossing the radius-expanded oriented box of any block is flagged. Corners are conservative. Ground, launch pad, attitude, propeller shape, controller latency and game rules are outside this test. A camera trajectory can differ from the centre of the aircraft.
+
+report.json shows the expected route, observed time, direction and minimum distance from the path centre to the edge of the timing rectangle. radius_m defaults to 0.15 and max_gap_s to 0.25. Adjust to your evidence. These are screening parameters. A gap still produces a linear preview and triggers review. Never certify the missing segment.
+
+Exit 0 means the command ran successfully. Without --path the report says unverified. Exit 2 means review, with output files available. Exit 1 indicates a data or I/O error. Invalid CLI syntax also uses argparse exit 2, with no report. No directory is reused. HTML is self-contained and embeds the route. Keep real outputs under build/ or private/.

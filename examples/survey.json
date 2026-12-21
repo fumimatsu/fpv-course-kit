@@ -1,0 +1,12 @@
+{
+  "baseline": ["origin","end"], "distance_m": 10,
+  "cameras": {
+    "left": {"position":[-1,1,0],"forward":[0,0,1],"up":[0,1,0],"projection":"pinhole","hfov":90,"aspect":1},
+    "right":{"position":[1,1,0],"forward":[0,0,1],"up":[0,1,0],"projection":"360"}
+  },
+  "points": {
+    "origin":[0,0,0],"end":[0,0,10],
+    "bl":[-1,0,4],"br":[1,0,4],"tr":[1,2,4],"tl":[-1,2,4],
+    "A":{"left":[0.625,0.5],"right":[0.4610104348113153,0.5]}
+  }
+}
