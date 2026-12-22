@@ -58,7 +58,50 @@ def peaks(p):
     return selected
 
 
-def detect(p, span, height, tol, min_score=21):
+def empty_diagnostics(axes, pairs, candidates, span, height, tol, min_score):
+    """Explain the last completed filter. Spacing is a clue, never a calibration."""
+    count = axes.n
+    spacing = None
+    if count >= 2:
+        distances = axes.query(axes.data, k=2)[0][:, 1]
+        spacing = round(float(np.median(distances)), 3)
+    best = max((c["score"] for c in candidates), default=None)
+    if count < 2:
+        reason = "insufficient_posts"
+        ja = "縮尺、上方向、地面、--height と支柱の撮影範囲を確認してください。"
+        en = "Check scale, up axis, ground, --height and coverage of the posts."
+    elif not pairs:
+        reason = "span_mismatch"
+        ja = (
+            f"--span {span:g} ± {tol:g} m。最近傍の支柱間隔の中央値は約 {spacing:g} m（参考値）。"
+            "縮尺と支柱の中心間隔を実測値で確認してください。"
+        )
+        en = (
+            f"--span {span:g} ± {tol:g} m. Median nearest post spacing is about {spacing:g} m "
+            "(reference only). Check scale and measured post centre spacing."
+        )
+    elif not candidates:
+        reason = "frame_geometry"
+        ja = f"--height {height:g} m と縮尺を確認し、横棒や支柱の欠損、開口部の遮蔽を調べてください。"
+        en = f"Check --height {height:g} m, scale, missing rails or posts and blocked openings."
+    else:
+        reason = "below_min_score"
+        ja = f"最高スコア {best:.4g}。--min-score {min_score:g} を下げて弱い候補を目視確認してください。"
+        en = f"Best score {best:.4g}. Lower --min-score {min_score:g} to inspect weaker proposals."
+    return {
+        "reason": reason,
+        "post_count": count,
+        "matching_pairs": pairs,
+        "median_nearest_post_m": spacing,
+        "best_score": best,
+        "hint_ja": ja,
+        "hint_en": en,
+    }
+
+
+def detect(p, span, height, tol, min_score=21, *, diagnostics=None):
+    if diagnostics is not None:
+        diagnostics.clear()
     xz = p[:, [0, 2]]
     tree = cKDTree(xz)
     posts = []
@@ -74,9 +117,8 @@ def detect(p, span, height, tol, min_score=21):
         if len(np.unique(np.floor(h / 0.2))) < 6 or np.ptp(h) < height * 0.45:
             continue
         posts.append((seed, h))
-    if not posts:
-        return []
-    axes = cKDTree([x for x, h in posts])
+    axes = cKDTree(np.asarray([x for x, h in posts]).reshape(-1, 2))
+    pairs = 0
     candidates = []
     # Horizontal crossbar plus two supported sides and a largely empty interior.
     for i, j in sorted(axes.query_pairs(span + tol)):
@@ -85,6 +127,7 @@ def detect(p, span, height, tol, min_score=21):
         width = np.linalg.norm(b - a)
         if width < max(0.1, span - tol):
             continue
+        pairs += 1
         u = (b - a) / width
         n = np.array([-u[1], u[0]])
         c = (a + b) * 0.5
@@ -159,6 +202,10 @@ def detect(p, span, height, tol, min_score=21):
             continue
         item["id"] = f"C{len(keep) + 1:03}"
         keep.append(item)
+    if diagnostics is not None and not keep:
+        diagnostics.update(
+            empty_diagnostics(axes, pairs, candidates, span, height, tol, min_score)
+        )
     return keep
 
 
@@ -367,8 +414,11 @@ def main():
     )
     p = cloud(a.ply, frame, scale, ground, a.ceiling)
     require(0 <= a.min_score <= 24, "Score must be between 0 and 24")
-    items = detect(p, a.span, a.height, a.tolerance, a.min_score)
-    if a.horizontal:
+    diagnostics = {}
+    items = detect(
+        p, a.span, a.height, a.tolerance, a.min_score, diagnostics=diagnostics
+    )
+    if a.horizontal and items:
         # Broad sky splats can fill the apparent opening of high towers.
         fine = cloud(a.ply, frame, scale, ground, a.ceiling, 0.08)
         items.extend(horizontal(fine, items, a.span, a.min_score))
@@ -386,12 +436,15 @@ def main():
         horizontal=a.horizontal,
         candidates=items,
     )
+    summary = {"status": report["status"], "count": len(items)}
+    if not items:
+        report["diagnostics"] = summary["diagnostics"] = diagnostics
     (a.out / "candidates.json").write_text(
         json.dumps(report, indent=2, allow_nan=False), encoding="utf8"
     )
     pixel = overlay(p, items, a.out / "candidates.png")
     review(a.out, p, items, pixel, report)
-    print(json.dumps({"status": report["status"], "count": len(items)}))
+    print(json.dumps(summary, ensure_ascii=sys.stdout.encoding != "utf-8"))
 
 
 if __name__ == "__main__":
