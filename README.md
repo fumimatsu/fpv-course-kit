@@ -1,10 +1,12 @@
-# FPV Course Kit · Public Preview
+# FPV Course Kit v0.1.0
 
-[Download / ダウンロード](https://github.com/fumimatsu/fpv-course-kit/releases) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+[正式版 ZIP をダウンロード / Download v0.1.0](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.0/fpv-course-kit-v0.1.0.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.0/fpv-course-kit-v0.1.0.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
 
-リリース一覧で最新の Public Preview を選び、Assets の `fpv-course-kit-v…zip` を展開してください。手順はZIP内の README に合わせてください。[配布済みと開発中の変更](CHANGELOG.md) · [別PCでの新規導入チェック](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
+`fpv-course-kit-v0.1.0.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
 
-360度映像または学習済みPLYからの復元を推奨します。スマホ単独は検証中です。実寸と通過順を確認してからシミュレーターで試走してください。
+**正式版の対象**は Windows・macOS・Linux での測量、コース生成、飛行軌跡の検査、3Dプレビューです。学習済みPLYまたは360度映像からの復元を推奨します。実寸と通過順は現地の資料で確認してください。
+
+[VelociDrone への登録](docs/veloci.md) は Windows 専用の非公式機能です。[スマホ単独での復元・GoPro MAXの直接変換・単眼魚眼](docs/video.md) と [生DVR測位](docs/raw-dvr.md) は実験機能です。
 
 **現地のゲートを測り、飛行ラインと重ねて、通過方向の間違いを見つける。**  
 Local tools and a Codex skill for reconstructing FPV race courses.  
@@ -253,13 +255,13 @@ python course.py build build/hall/course.json --path examples/flight.csv --revie
 | `python dvr_path.py <images.bin> ... --out <flight.csv>` | SfM登録済みカメラ姿勢から時刻付き軌跡CSVを作成 | なし |
 | `python infer.py <candidates.json> --path/--lap ... --out <dir>` | 複数周の軌跡から通過順・向きを推定し、手元動画付き確認HTMLを生成 | なし |
 | `python course.py measure / draft / build <json> --out <dir>` | 三角測量、`reviewed-*.json` から `course.json` 雛形作成、コースJSON検証と3Dプレビュー生成 | なし |
-| `python veloci.py catalog / check / install / verify ...` | Windows版 VelociDrone への安全なローカル1件登録（公式インポート機能ではありません） | なし |
+| `python veloci.py catalog / check / install / verify ...` | Windows版 VelociDrone への非公式のローカル登録（バックアップ後に新規1件を追加） | なし |
 
 ---
 
 ## English quick start
 
-Download the attached ZIP from the newest [Public Preview](https://github.com/fumimatsu/fpv-course-kit/releases) and follow the README inside that ZIP.
+Download the [v0.1.0 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.0/fpv-course-kit-v0.1.0.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
 
 Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
 
@@ -307,6 +309,10 @@ For indoor PLY scans and stock scenery, see [indoor reconstruction](docs/indoor-
 
 ## Status & license
 
-Early preview. Prefer 360 capture. Phone-only reconstruction is experimental. Includes a Spirula Studio adapter, [gate review](docs/gates.md), a repository skill and an optional [local VelociDrone installer](docs/veloci.md) for compatible Windows profiles. No simulator binaries. Independent community project. No affiliation with Spirula Studio, VelociDrone or OpenAI.
+**v0.1.0 is the first stable release.** It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
+
+The optional [local VelociDrone installer](docs/veloci.md) is unofficial and Windows-only. Pilots flew Skyloop and Skyloop Flags on the Windows Unity 6 build (6000.3.26f1). In-game timing on the wrong side of a flag or outside its range remains unverified.
+
+This independent community project includes no simulator binaries and has no affiliation with Spirula Studio, VelociDrone or OpenAI.
 
 [MIT](LICENSE) applies to this kit and its synthetic fixtures. Third-party applications, user footage and dependencies retain their own terms.
