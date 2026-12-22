@@ -84,6 +84,54 @@ python simulate.py examples/course.json --laps 3 --out build/simulation
 
 模擬軌跡はゲートの中心と指定方向から生成します。障害物を自動で避ける機能はありません。`review` の場合もプレビューを開いて警告を確認できます。`pass` は生成した軌跡に対する判定です。現地の順序・向き・安全性は別途確認してください。[出力仕様](docs/format.md#synthetic-flight)
 
+### Unity 6 版 VelociDrone で Skyloop を飛ばす（Windows）
+
+Windows の Unity 6 版（6000.3.26f1）で、[通常版・5面](examples/skyloop.json)と[旗付き版・8面](examples/skyloop-flags.json)を別コースとして登録し、両方でパイロットが飛行を確認しました。3DGS は測量に使い、ゲーム内には標準部品で組んだコースを配置します。ローカル登録は非公式です。
+
+**まずはプレビュー。** セットアップ後に次を実行し、`build/skyloop-flags/index.html` を開きます。付属の模擬軌跡では、最初のスタート通過を含めて2周で17回通過します。
+
+```powershell
+python course.py build examples/skyloop-flags.json --path examples/skyloop.csv --out build/skyloop-flags
+```
+
+**ゲームに追加する場合**は、プロファイル作成後に VelociDrone を完全終了します。次の手順は新規登録用です。登録済みなら `verify` だけで照合できます。
+
+```powershell
+python veloci.py catalog
+python veloci.py check examples/skyloop-flags.json --path examples/skyloop.csv --name FPVKit_Skyloop_Flags
+```
+
+確認に成功したら、以下の `install` がユーザーDBを未使用の出力先にバックアップしてから、新しいコースを1件追加します。既存コースは上書きしません。付属CSVは模擬軌跡のため、登録時に `--allow-unverified` を指定します。
+
+```powershell
+python veloci.py install examples/skyloop-flags.json --path examples/skyloop.csv --name FPVKit_Skyloop_Flags --confirm FPVKit_Skyloop_Flags --allow-unverified --out private/skyloop-flags-backup
+python veloci.py verify examples/skyloop-flags.json --path examples/skyloop.csv --name FPVKit_Skyloop_Flags
+```
+
+ゲームを起動し、**Single Player → Change Track → FPVKit_Skyloop_Flags → FLY**。Unity 6 版で保存後に回転の四元数の全成分が符号反転しても、`verify` は同じ姿勢として照合します。[登録・照合・復旧の詳細](docs/veloci.md)
+
+#### フラッグの通過順と範囲を設定する
+
+`flags` に支柱と布を置き、**通過させたい順番で** `gates` に `kind: "flag"` を挿入します。たとえば下段ゲートの直後に置く4番目の判定は次の設定です。
+
+```json
+{"id": "OrangeFlag", "kind": "flag", "flag": "Flag2", "normal": [1, 0, 0], "side": "right", "range_m": [0.4, 5.6], "height_m": [0, 3.6]}
+```
+
+- `flag` は `flags` 内の支柱ID、`id` は通過判定の固有名です。支柱を動かすと判定面も追従します。
+- `normal` は水平な通過方向です。その方向を向いて、竿の右を飛ぶなら `right`、左なら `left` を指定します。右を飛ぶと竿は機体の左に見えます。
+- `range_m` は竿の軸からの横距離、`height_m` は根元からの高さです。どちらもメートル単位で下限、上限の順に指定します。
+
+| 順番 | 通過する場所 | 竿からの横距離 | 高さ |
+|---|---|---|---|
+| 1〜3 | 水色スタート → オレンジ上段 → 折り返して水色下段 | — | — |
+| 4 | オレンジ旗の右 | 0.4〜5.6 m | 0〜3.6 m |
+| 5 | 紫旗の左 | 0.4〜4.4 m | 0〜3.6 m |
+| 6〜7 | 紫ゲート → ピンクゲート | — | — |
+| 8 | 水色旗の左 → スタートへ | 0.4〜5.6 m | 0〜3.6 m |
+
+アップデート後は、同じ配置の5面版と8面版で周回計時を比較できます。8面版では旗の逆側・範囲外・逆走・飛ばしで順番が進まないかも確認してください。これらの逸脱例のゲーム内判定は未確認です。
+
 ### 学習済みPLYを調べる
 
 学習済みPLYから始める場合は、セットアップ後に以下を実行して `build/model-survey/index.html` を開きます：

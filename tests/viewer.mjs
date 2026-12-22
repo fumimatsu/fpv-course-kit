@@ -20,11 +20,12 @@ let tick;
 const document={getElementById:node,querySelector:node,createElement:()=>node(Symbol())};
 runInNewContext(src,{document,window:{},devicePixelRatio:1,performance:{now:()=>0},
   requestAnimationFrame:f=>{tick=f}},{timeout:2000});
-const skyloop=process.argv[3]==='skyloop';
+const flags=process.argv[3]==='skyloop-flags';
+const skyloop=flags||process.argv[3]==='skyloop';
 const events=node('events').children;
 const done=()=>events.filter(b=>b.classes.has('done')).length;
-assert.equal(events.length,skyloop?11:6);
-assert.equal(node('source').hidden,skyloop);
+assert.equal(events.length,flags?17:skyloop?11:6);
+assert.equal(node('source').hidden,false); // Both sample paths are synthetic.
 assert.equal(done(),0);
 assert.match(node('lap').textContent,/Waiting/);
 assert(strokes>85);
@@ -36,8 +37,8 @@ assert.ok(Math.abs(node('input').value-(skyloop?4.62:1.2))<1e-8);
 assert.equal(done(),3);
 assert.match(node('lap').textContent,/Lap 1/);
 if(skyloop){
-  events[5].onclick();
-  assert.equal(done(),6);
+  events[flags?8:5].onclick();
+  assert.equal(done(),flags?9:6);
   assert.match(node('lap').textContent,/Lap 2 .*Last 11.64/);
 }
 events.at(-1).onclick();

@@ -32,6 +32,7 @@ ITEMS = dict(
         ("id", "kind", "normal", "center", "opening"),
         ("up", "corners", "color", "thickness"),
     ),
+    flag_pass=(("id", "kind", "normal", "flag", "side", "range_m", "height_m"), ()),
     blocks=(("id", "center", "normal", "size", "color"), ("up",)),
     flags=(("id", "base", "toward", "size", "color"), ()),
     beams=(("id", "a", "b", "front", "section", "color"), ()),
@@ -63,7 +64,10 @@ def check_project(data):
         for i, item in enumerate(items, 1):
             name = item.get("id") if isinstance(item, dict) else None
             where = f"{group} #{i}" + (f" ({name})" if name else "")
-            check_keys(item, ITEMS[group], where)
+            spec = ITEMS[group]
+            if group == "gates" and isinstance(item, dict) and item.get("kind") == "flag":
+                spec = ITEMS["flag_pass"]
+            check_keys(item, spec, where)
 
 
 def quaternion(r):
@@ -103,6 +107,23 @@ def part(prefab, pivot, basis, scale):
             scale=s.astype(int).tolist(),
         ),
     )
+
+
+def flag_plane(item, flags):
+    """Build a vertical timing rectangle on the specified side of a pole."""
+    ref = item["flag"]
+    matches = [f for f in flags if f["id"] == ref]
+    require(isinstance(ref, str) and len(matches) == 1, f"Missing or ambiguous flag: {ref}")
+    side = item["side"]
+    require(side in ("left", "right"), "flag side must be left or right")
+    normal = unit(vec(item["normal"]))
+    require(abs(normal[1]) < 1e-9, "flag normal must be horizontal")
+    across = np.cross(UP, normal) * (1 if side == "right" else -1)
+    near, far = map(number, item["range_m"])
+    low, high = map(number, item["height_m"])
+    require(0 <= near < far and 0 <= low < high, "invalid flag range or height")
+    center = vec(matches[0]["base"]) + across * ((near + far) / 2) + UP * ((low + high) / 2)
+    return dict(kind="plane", center=center.tolist(), normal=normal.tolist(), opening=[far - near, high - low])
 
 
 def build(data):
@@ -158,6 +179,8 @@ def build(data):
             "empty or duplicate gate id",
         )
         names.append(name)
+        if item["kind"] == "flag":
+            item = flag_plane(item, data.get("flags", []))
         c = vec(item["center"])
         r = axes(vec(item["normal"]), vec(item.get("up", [0, 1, 0])))
         x, y, z = r.T
