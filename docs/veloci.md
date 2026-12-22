@@ -31,9 +31,9 @@ python veloci.py catalog
 python veloci.py check examples/skyloop.json --path examples/skyloop.csv --name FPVKit_Skyloop
 ```
 
-表示された保存先と検査結果を確認し、新規登録するときだけ次を実行します。保存DB全体のコピー用に空き容量を確保してください。バックアップ先には未作成のフォルダーを指定します。軌跡なしのエディタ確認に限り、リスクを確認して --path の代わりに --allow-unverified を指定できます。
+表示された保存先と検査結果を確認し、新規登録するときだけ次を実行します。保存DB全体のコピー用に空き容量を確保してください。バックアップ先には未作成のフォルダーを指定します。軌跡なしのエディタ確認に限り、リスクを確認して --path の代わりに --allow-unverified を指定できます。`simulate.py` の模擬軌跡は実際の通過順の根拠にならないため、install では --path に加えて --allow-unverified も必要で、控えに `"synthetic": true` と残ります。複数周のCSVには `--laps 周回数` を付けます。
 
-Only run install if you want one new local favourite. It backs up the user database to a new private directory. Verify before editing in game. Existing tracks are never replaced.
+Only run install if you want one new local favourite. It backs up the user database to a new private directory. Verify before editing in game. Existing tracks are never replaced. A path from `simulate.py` also needs `--allow-unverified` and is recorded as `"synthetic": true` in the receipt. Add `--laps N` for a multi-lap path.
 
 ```powershell
 python veloci.py install examples/skyloop.json --path examples/skyloop.csv --name FPVKit_Skyloop --confirm FPVKit_Skyloop --out private/skyloop-backup

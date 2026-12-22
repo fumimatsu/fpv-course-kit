@@ -26,7 +26,7 @@ Work from the repository root. Read [the field workflow](../../../docs/field.md)
 ## From review to a draft
 
 - Use reviewed-gates.json from gate review or reviewed-passes.json from DVR review. Confirm at least two accepted passes in the intended order. Check the lap boundary, repeated physical gates and missing passages. Raw candidates are not approved timing planes.
-- Run `python course.py draft private/reviewed-gates.json --out build/draft` with the actual export path and a fresh directory. For passes without dimensions use `--opening WIDTH HEIGHT` only when the same measured opening applies. Otherwise flag the default 2 × 2 m values as provisional. Read draft-notes.md alongside course.json.
+- Run `python course.py draft private/reviewed-gates.json --out build/draft` with the actual export path and a fresh directory. For passes without dimensions use `--opening WIDTH HEIGHT` only when the same measured opening applies. Otherwise flag the default 2 × 2 m values as provisional. Add `--kind arch` when the draft is headed for VelociDrone, which needs visible parts. Read draft-notes.md alongside course.json.
 - Replace the provisional start (4 m before the first gate at 0.16 m height), check individual clear dimensions, up vectors, entry_count and lap closure. A timing plane alone has no physical frame. Inspect the frame and scenery separately.
 - Run `python course.py build build/draft/course.json --out build/preview` with the actual paths. Without an aligned trajectory report unverified. Deliver notes and remaining assumptions. Defer simulator installation until the pilot explicitly requests it.
 
