@@ -1,0 +1,58 @@
+name: Preview ZIP
+on:
+  pull_request:
+  push:
+    tags: ['v*-preview.*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Archive tracked files and unpack outside the checkout
+        run: |
+          version="$GITHUB_SHA"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]] || exit 1
+            version="$GITHUB_REF_NAME"
+          fi
+          mkdir dist
+          zip="dist/fpv-course-kit-$version.zip"
+          git archive --format=zip --prefix=fpv-course-kit/ -o "$zip" HEAD
+          sha256sum "$zip"
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+      - name: Test the extracted distribution
+        run: |
+          cd "$RUNNER_TEMP/fpv-course-kit"
+          test -f .agents/skills/reconstruct-fpv-course/SKILL.md
+          python -m pip install -r requirements-all.txt
+          python -m unittest discover -s tests -v
+          node tests/viewer.mjs examples/demo.html
+          python simulate.py examples/course.json --laps 3 --out build/simulation
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          out = Path("build/simulation")
+          report = json.loads((out / "report.json").read_text())
+          assert report["synthetic"] and report["status"] == "pass"
+          assert len(report["laps"]) == 3
+          assert (out / "synthetic-flight.csv").is_file()
+          assert (out / "index.html").is_file()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: preview-zip
+          path: dist/*.zip
+          if-no-files-found: error
