@@ -17,4 +17,7 @@ assert.equal(element('diagnostics').hidden,false);
 assert.match(element('diagnostics').textContent,/Posts 6.*Matching pairs 0/);
 assert.match(element('diagnostics').textContent,/縮尺/);
 assert.match(element('diagnostics').textContent,/--span 1.6/);
+assert.match(element('diagnostics').textContent,/--height 2.8/);
+assert.match(element('diagnostics').textContent,/上方向（--frame）/);
+assert.match(element('diagnostics').textContent,/2.8 m（参考値）/);
 assert.match(element('count').textContent,/0 candidates/);
