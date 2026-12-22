@@ -33,7 +33,7 @@ python course.py draft private/reviewed-gates.json --out build/draft
 | `frame_geometry` | 幅の合う組はあります。`--height` と縮尺を確認し、横棒や支柱の欠損、開口部の遮蔽を探します。 |
 | `below_min_score` | 枠の形状は見つかりました。`best_score` を目安に `--min-score` を下げ、弱い候補を目視確認します。 |
 
-たとえば `--span 1.6` で支柱候補が6本、幅の合う組が0、`median_nearest_post_m` が2.8なら、まず支柱の中心間隔を実測してください。最近傍の支柱が別の門や壁に属することがあります。表示値は現在の縮尺で計算した参考値です。自動補正は行いません。
+どの場合も縮尺（`--meters-per-unit`）、`--span`、`--height`、上方向（`--frame`）を確認してください。たとえば支柱間隔が2.8 mの合成PLYで縮尺を2.5倍にすると、`--span 2.8` に合う組が0になり、`median_nearest_post_m` は約7 mになります。最近傍の支柱が別の門や壁に属することがあります。表示値は現在の縮尺で計算した参考値です。自動補正は行いません。
 
 A completed search with no matches exits 0. The CLI and `candidates.json` share a `diagnostics` object with `reason`, `post_count`, `matching_pairs`, `median_nearest_post_m`, `best_score` and bilingual hints. The HTML shows the counts and hints above the map. Nearest-neighbour distances use the supplied scale. The median is null with fewer than two posts, and the score is null if no frame reached scoring. Check independent measurements before changing scale or span. If filtering leaves no usable points, the command still exits 1.
 

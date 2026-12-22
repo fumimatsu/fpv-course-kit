@@ -125,7 +125,9 @@ class Candidates(unittest.TestCase):
                 )
                 self.assertEqual(info["reason"], reason)
                 self.assertIn(hint, info["hint_en"])
-                self.assertTrue(info["hint_ja"])
+                for option in ("--meters-per-unit", "--span", "--height", "--frame"):
+                    self.assertIn(option, info["hint_ja"])
+                    self.assertIn(option, info["hint_en"])
                 if reason == "insufficient_posts":
                     self.assertIsNone(info["median_nearest_post_m"])
                 else:
@@ -215,6 +217,24 @@ class Candidates(unittest.TestCase):
                     ],
                     check=True,
                 )
+            large = run("scale-large", 2.5, 2.8)
+            self.assertEqual(large.returncode, 0, large.stderr)
+            result = json.loads(large.stdout)
+            self.assertEqual(result["status"], "no_candidates")
+            info = result["diagnostics"]
+            self.assertEqual(info["reason"], "span_mismatch")
+            self.assertEqual(info["post_count"], 6)
+            self.assertEqual(info["matching_pairs"], 0)
+            self.assertAlmostEqual(info["median_nearest_post_m"], 7.0, delta=0.06)
+            self.assertIn("縮尺", info["hint_ja"])
+            self.assertIn("上方向", info["hint_ja"])
+            self.assertIn("--span 2.8", info["hint_ja"])
+            self.assertIn("--height 2.8", info["hint_ja"])
+            report = json.loads(
+                (root / "scale-large/candidates.json").read_text(encoding="utf8")
+            )
+            self.assertEqual(report["meters_per_unit"], 2.5)
+            self.assertEqual(report["diagnostics"], info)
             small = run("scale", 0.5, 2.8)
             self.assertEqual(small.returncode, 0, small.stderr)
             self.assertEqual(
