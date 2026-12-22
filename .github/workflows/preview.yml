@@ -1,8 +1,10 @@
-name: Preview ZIP
+name: Distribution ZIP
 on:
   pull_request:
   push:
-    tags: ['v*-preview.*']
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-preview.[0-9]+'
 
 permissions:
   contents: read
@@ -21,21 +23,33 @@ jobs:
         with:
           node-version: '22'
       - name: Archive tracked files and unpack outside the checkout
+        id: archive
+        shell: bash
         run: |
           version="$GITHUB_SHA"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]] || exit 1
             version="$GITHUB_REF_NAME"
+            number='(0|[1-9][0-9]*)'
+            base="v$number[.]$number[.]$number"
+            if [[ "$version" =~ ^$base$ ]]; then
+              echo 'artifact=release-zip' >> "$GITHUB_OUTPUT"
+            elif [[ "$version" =~ ^$base-preview[.]$number$ ]]; then
+              echo 'artifact=preview-zip' >> "$GITHUB_OUTPUT"
+            else
+              echo 'Invalid distribution tag' >&2
+              exit 1
+            fi
           fi
           mkdir dist
           zip="dist/fpv-course-kit-$version.zip"
           git archive --format=zip --prefix=fpv-course-kit/ -o "$zip" HEAD
-          sha256sum "$zip"
+          (cd dist && sha256sum "$(basename "$zip")" | tee "$(basename "$zip").sha256")
           unzip -q "$zip" -d "$RUNNER_TEMP"
       - name: Test the extracted distribution
         run: |
           cd "$RUNNER_TEMP/fpv-course-kit"
           test -f .agents/skills/reconstruct-fpv-course/SKILL.md
+          test -f .claude/skills/reconstruct-fpv-course/SKILL.md
           python -m pip install -r requirements-all.txt
           python -m unittest discover -s tests -v
           node tests/viewer.mjs examples/demo.html
@@ -53,6 +67,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.ref_type == 'tag'
         with:
-          name: preview-zip
-          path: dist/*.zip
+          name: ${{ steps.archive.outputs.artifact }}
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
           if-no-files-found: error
