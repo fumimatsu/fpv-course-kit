@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from timing_check import inspect_planes
 from layout import build, check_project, planes
 from survey import friendly_error, measure, number, require, unit, vec
 
@@ -209,6 +210,7 @@ def generate(data, path=None, laps=None):
                         "time_s": round(end - event["t"], 6),
                     }
                 )
+    report["timing_checks"] = inspect_planes(data, faces, boxes)
     scene = dict(
         faces=faces,
         boxes=boxes,
@@ -395,8 +397,13 @@ def main(argv=None):
         help="complete laps in --path, replaces the project's expected list",
     )
     parser.add_argument("--out", type=Path, required=True, help="new directory")
+    parser.add_argument("--veloci-placement", action="store_true",
+                        help="preview BlankCanvas placement offline (build only)")
+    parser.add_argument("--review", type=Path, help="optional pass and decor rules JSON for build")
     args = parser.parse_args(argv)
     try:
+        require(not args.review or args.command == "build", "review needs build")
+        require(not args.veloci_placement or args.command == "build", "placement needs build")
         data = json.loads(args.project.read_text(encoding="utf-8-sig"))
         require(
             args.kind is None or args.command == "draft", "--kind applies to draft only"
@@ -432,7 +439,26 @@ def main(argv=None):
             )
             data = resolve(data, survey)
             path, synthetic = read_flight(args.path) if args.path else (None, False)
+            if args.veloci_placement:
+                from veloci import placement
+                data, path = placement(data, path)
             track, scene = generate(data, path, args.laps)
+            if args.veloci_placement:
+                scene["report"]["placement"] = "BlankCanvas"
+            if args.review:
+                from venue_review import review
+                review(scene, json.loads(args.review.read_text(encoding="utf-8-sig")),
+                       path, number(data.get("radius_m", .15)))
+                for group in scene["report"]["decor"]:
+                    print("Decor", group["name"], group["status"], group.get("part", ""),
+                          round(group.get("clearance_m", 0), 3) if "part" in group else "")
+            checks = scene["report"]["timing_checks"]
+            print("Timing coverage:", sum(c["status"] != "unchecked" for c in checks),
+                  "/", len(checks), "checked")
+            for c in checks:
+                if c["issues"]:
+                    print(c["id"], ",".join(c["issues"]), f"uncovered {c['missed_fraction']:.2%}",
+                          f"outside {c['outside_fraction']:.2%}")
             if synthetic:
                 scene["report"]["synthetic"] = True
             status = scene["report"]["status"]

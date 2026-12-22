@@ -9,7 +9,7 @@ let strokes=0;
 const ctx=new Proxy({stroke(){strokes++}},{get:(obj,key)=>obj[key]??(()=>{})});
 function node(id){
   if(!nodes.has(id)) nodes.set(id,{
-    classes:new Set(),
+    style:{},classes:new Set(),
     classList:{toggle(name,on){const c=nodes.get(id).classes;on?c.add(name):c.delete(name)}},
     children:[],clientWidth:840,clientHeight:440,getContext:()=>ctx,
     append(n){this.children.push(n)},setAttribute(){},
@@ -29,6 +29,17 @@ assert.equal(node('source').hidden,false); // Both sample paths are synthetic.
 assert.equal(done(),0);
 assert.match(node('lap').textContent,/Waiting/);
 assert(strokes>85);
+if(html.includes('id="pick"')){
+ assert.ok(node('pick').children.length>=2);
+ node('front').onclick();
+ const first=node('pick').value;
+ node('next').onclick();
+ assert.notEqual(node('pick').value,first);
+ node('prev').onclick();
+ assert.equal(node('pick').value,first);
+ assert.match(node('stats').textContent,/cm/);
+ node('orbit').onclick();
+}
 node('events').children[2].onclick();
 assert.equal(node('input').value,skyloop?4.32:.9);
 for(const id of ['top','side','orbit','labels','play'])node(id).onclick();

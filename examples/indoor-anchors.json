@@ -1,0 +1,6 @@
+[
+  {"id":"Studio","kind":"broadcast","origin":[-3,0,3],"yaw_deg":90},
+  {"id":"Window","kind":"booth","origin":[8,0,3],"yaw_deg":0,"count":3,"step":[0,0,2]},
+  {"id":"Light","kind":"pendant","origin":[8,3,3],"yaw_deg":0,"count":3,"step":[0,0,2]},
+  {"id":"Tunnel","kind":"portal","origin":[-6,0,5],"yaw_deg":0,"count":4,"step":[0,0,1.1]}
+]

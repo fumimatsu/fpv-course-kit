@@ -45,7 +45,7 @@ Optional arrays in the project (see [Skyloop](../examples/skyloop.json)). All di
 See [local registration](veloci.md) for placement and compatibility checks.
 
 ## 4 · Flight screening
-[flight.csv](../examples/flight.csv) needs t,x,y,z in increasing seconds and aligned metres. Sample before and after each plane. The checker interpolates sign changes inside the encoded openings. Touching a plane and returning to the same side does not count. A segment crossing the radius-expanded oriented box of any block is flagged. Corners are conservative. Ground, launch pad, attitude, propeller shape, controller latency and game rules are outside this test. A camera trajectory can differ from the centre of the aircraft.
+[flight.csv](../examples/flight.csv) needs t,x,y,z in increasing seconds and aligned metres. Sample before and after each plane. The checker interpolates sign changes inside the encoded openings. Touching a plane and returning to the same side does not count. A segment crossing the radius-expanded oriented box of any block is flagged. Corners are conservative. Simulator ground, stock launch grid, attitude, propeller shape, controller latency and game rules are outside this test. A camera trajectory can differ from the centre of the aircraft.
 
 report.json shows the expected route, observed time, direction and minimum distance from the path centre to the edge of the timing rectangle. radius_m defaults to 0.15 and max_gap_s to 0.25. Adjust to your evidence. These are screening parameters. A gap still produces a linear preview and triggers review. Never certify the missing segment.
 
@@ -66,3 +66,31 @@ Entry gates are visited once. The remaining gates repeat in design order, follow
 - `report.json` includes `synthetic: true` for a marked flight. Both commands report `laps` with `start_s`, `end_s` and `time_s` for complete circuits in design order after a passing audit. Partial circuits have no lap time. A review or unverified report has an empty `laps` array.
 
 Use this for visualization and screening only. The generator does not model aircraft dynamics or plan obstacle avoidance. A generated pass cannot establish the actual route, direction, scale or clearance. Review warnings for extra crossings, reversals and contact. As with a recorded path, exit 2 after screening leaves the preview and report available.
+
+## 5 · Timing coverage / 通過判定
+
+Open **正面図** in the offline preview or append `#timing` to its URL (e.g. `#timing-23` for gate 23). All timing rectangles are shown from the approach side. The overview highlights the selection. Green is overlap, amber is a missed opening and red is excess timing area. **次の要確認** cycles through mismatches.
+
+`report.json` → `timing_checks` is independent of route status and requires no flight. For a closed stock frame the reference is the inner rectangle. For a custom plane G, name ordered beams G-0, G-1, … with each b meeting the next a, including closure. Use a simple polygon. Encoded beam centerlines must lie within 2 cm of the timing plane and ends within 2.5 cm of one another. The check averages adjoining endpoints. Open arches, unlinked planes, flags and unsupported contours show `unchecked`, never a pass. `missed_fraction` is relative to the contour area and `outside_fraction` to the timing area. Differences over 1e-8 trigger review, including small rounding effects. No radius, beam thickness or collision inference is applied to these area ratios. Geometry is not modified.
+
+`course.py build --veloci-placement` applies the same BlankCanvas placement as veloci.py before quantization. It writes offline files only and does not access the simulator database. Without this option coordinates stay local.
+
+## 6. Venue review
+
+`course.py build course.json --review rules.json --veloci-placement --path flight.csv --out build/review` checks declared intent against the encoded geometry. These advisory results do not change the route exit status or write to any profile. A missing or ambiguous referenced object is an error. Use unique part IDs.
+
+```json
+{
+  "passes": {
+    "Turn": {"pole":"Post","side":"left","range_m":[0.1,1.85],"height_m":[0.1,1.65]},
+    "Over": {"bars":["TopA","TopB"],"ceiling":"Ceiling","inset_m":0.07,"clearance_m":0.04}
+  },
+  "decor":[{"name":"Lighting","prefixes":["Lamp","Roof"],"margin_m":0.4,"overhead":true}]
+}
+```
+
+- Keys in passes must match upright timing planes without another checked outline. Pole ID refers to a vertical beam or block in the plane. Side is relative to the declared direction. Measure horizontal distance from its axis and vertical height above its foot, even on a stage. An opposite-side reach beyond the declared near distance triggers wrong_side. Check the travel direction independently against footage.
+- For overpasses use level horizontal top members and a flat overhead block spanning the passage. Width uses the outer bar span minus the inset at each end. The required bottom is bar top plus clearance and the top is the ceiling underside. Check protruding lamps separately.
+- White indicates required space, purple shows the reference structure, amber indicates missed area. Extra timing area is shown in red for inspection and is not itself a failure on these open passes. shortfall_m is ordered left, right, bottom, top. The route issue checks crossing count and direction when a flight is supplied. Only declared passes are checked this way. Do not infer venue rules from a timing rectangle alone.
+- Decor groups match case-sensitive part ID prefixes. overhead hides the group in the initial 3D view only. The per-group report records the nearest part, interpolated time and minimum Euclidean distance along straight trajectory segments to the oriented boxes minus radius_m. Negative values indicate overlap. At a centre inside a part, clearance saturates at minus the radius. Empty groups are missing, absent flight is unchecked. A margin warning is separate from the conservative route collision check. Gaps are interpolated and cannot verify real flight.
+- `furnish.py` takes a resolved course and a list of manual anchors. See [example](../examples/indoor-anchors.json). Origin is the floor centre for broadcast, booth and portal, or a ceiling mount for pendant. Local +Z faces forward at yaw_deg 0. Positive 90 degrees faces +X. Optional scale affects dimensions only, count repeats a group along step in local metres. Emissive effects are approximated with stock colours. Generated review.json contains decor groups only. Merge passes from an existing review when needed. Confirm the draft against scans and DVR before use.
