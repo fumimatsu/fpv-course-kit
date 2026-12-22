@@ -2,6 +2,15 @@
 
 [配布済みのZIP](https://github.com/fumimatsu/fpv-course-kit/releases) と開発中の変更を分けて記載します。ZIPを使う場合は同梱のREADMEを参照してください。
 
+## [v0.1.0](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.0) — 2026-12-22
+
+初の正式版です。Windows・macOS・Linux での測量、コース生成、飛行軌跡の検査、3Dプレビューを対象とします。
+
+- **preview.5 からの変更**　プログラムと同梱デモは同じです。[PR #6](https://github.com/fumimatsu/fpv-course-kit/pull/6) で正式版とプレビュー版の[配布手順](docs/releases.md)を分け、[ZIPの照合と新規導入チェック](docs/fresh-install.md)を追加しました。
+- **確認範囲**　3 OS で Python 3.11・3.12 の自動テストを実施。Apple Silicon Mac では合成PLYからのゲート検出とコース生成、Safari での上下段の表示、旗付きコースの2周と模擬飛行の3周を確認しました。実会場の縮尺や検出精度は個別に確認してください。
+- **Windows 専用の非公式連携**　[VelociDrone の Unity 6 版（6000.3.26f1）](docs/veloci.md) で Skyloop と Skyloop Flags の登録・照合とパイロットによる飛行を確認しました。旗の逆側・範囲外でのゲーム内判定は未確認です。
+- **実験機能**　[スマホ単独での復元・GoPro MAXの直接変換・単眼魚眼](docs/video.md) と [生DVR測位](docs/raw-dvr.md) は引き続き実験段階です。
+
 ## [v0.1.0-preview.5](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.0-preview.5)
 
 - [発進台の縮小](README.md#小型機向けに発進台を縮小する) を追加。既定の大きさは従来どおりです。[PR #5](https://github.com/fumimatsu/fpv-course-kit/pull/5)
