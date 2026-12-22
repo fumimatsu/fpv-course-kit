@@ -22,6 +22,21 @@ python course.py draft private/reviewed-gates.json --out build/draft
 
 - 出力は plane（計時面）です。枠や衝突形状は寸法を別途確認してから追加してください。sources は各計時面の候補IDです。選択した座標は推定値なので、ゲートごとの中心や高さを確認してから利用します。
 
+## 候補が0件のとき / No candidates
+
+`no_candidates` は検索が完了し、条件に合う候補が0件だったことを示します（終了コード0）。`index.html` の地図上部、標準出力のJSON、`candidates.json` の `diagnostics` に確認のヒントが出ます。再実行するときは新しい `--out` を指定してください。
+
+| `reason` | 確認すること |
+|---|---|
+| `insufficient_posts` | 支柱候補が2本未満。縮尺、上方向、地面、高さ指定、点群の密度と撮影範囲を確認します。 |
+| `span_mismatch` | 幅の合う組がありません。`--span` に支柱の中心間隔を指定したか、縮尺と実測値が一致するか確認します。 |
+| `frame_geometry` | 幅の合う組はあります。`--height` と縮尺を確認し、横棒や支柱の欠損、開口部の遮蔽を探します。 |
+| `below_min_score` | 枠の形状は見つかりました。`best_score` を目安に `--min-score` を下げ、弱い候補を目視確認します。 |
+
+たとえば `--span 1.6` で支柱候補が6本、幅の合う組が0、`median_nearest_post_m` が2.8なら、まず支柱の中心間隔を実測してください。最近傍の支柱が別の門や壁に属することがあります。表示値は現在の縮尺で計算した参考値です。自動補正は行いません。
+
+A completed search with no matches exits 0. The CLI and `candidates.json` share a `diagnostics` object with `reason`, `post_count`, `matching_pairs`, `median_nearest_post_m`, `best_score` and bilingual hints. The HTML shows the counts and hints above the map. Nearest-neighbour distances use the supplied scale. The median is null with fewer than two posts, and the score is null if no frame reached scoring. Check independent measurements before changing scale or span. If filtering leaves no usable points, the command still exits 1.
+
 ## 上昇・下降するタワー / Vertical traversal
 
 上のコマンドに `--horizontal` を追加すると、直立枠の上辺につながる水平な正方形も探します。水平開口の一辺は `--span` です。地図の黄色い四角と H 番号が候補です。UP は上昇、DOWN は下降。断面図の上下は地面に平行な局所軸 `up` です。書き出した計時面ではこの軸も保持してください。

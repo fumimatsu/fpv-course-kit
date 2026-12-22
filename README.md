@@ -1,6 +1,8 @@
 # FPV Course Kit · Public Preview
 
-[Download / ダウンロード](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.0-preview.3) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+[Download / ダウンロード](https://github.com/fumimatsu/fpv-course-kit/releases) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+
+リリース一覧で最新の Public Preview を選び、Assets の `fpv-course-kit-v…zip` を展開してください。手順はZIP内の README に合わせてください。
 
 360度映像または学習済みPLYからの復元を推奨します。スマホ単独は検証中です。実寸と通過順を確認してからシミュレーターで試走してください。
 
@@ -142,6 +144,8 @@ python existing.py private/course.ply --out build/model-survey
 ---
 
 ## English quick start
+
+Download the attached ZIP from the newest [Public Preview](https://github.com/fumimatsu/fpv-course-kit/releases) and follow the README inside that ZIP.
 
 Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
 
