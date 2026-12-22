@@ -1,6 +1,7 @@
 {
   "version": 1,
   "start": {
+    "grid_scale": 1,
     "position": [
       0,
       0.16,

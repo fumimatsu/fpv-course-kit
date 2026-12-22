@@ -27,7 +27,7 @@ PROJECT = (
     ("entry_count", "expected", "blocks", "flags", "beams", "radius_m", "max_gap_s"),
 )
 ITEMS = dict(
-    start=(("position", "forward"), ()),
+    start=(("position", "forward"), ("grid_scale",)),
     gates=(
         ("id", "kind", "normal", "center", "opening"),
         ("up", "corners", "color", "thickness"),
@@ -131,8 +131,10 @@ def build(data):
     require(data["version"] == 1, "unsupported version")
     start = data["start"]
     f = unit(vec(start["forward"]) * [1, 0, 1])
+    scale = number(start.get("grid_scale", 1))
+    require(0.01 <= scale <= 1, "grid_scale must be between 0.01 and 1")
     grid = part(
-        90, vec(start["position"]), np.column_stack((f, np.cross(UP, f), UP)), [1] * 3
+        90, vec(start["position"]), np.column_stack((f, np.cross(UP, f), UP)), [scale] * 3
     )
     bars, gates, names, boxes = [grid], [], [], []
     entry = data.get("entry_count", 0)

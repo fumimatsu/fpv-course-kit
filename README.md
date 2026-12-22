@@ -2,7 +2,7 @@
 
 [Download / ダウンロード](https://github.com/fumimatsu/fpv-course-kit/releases) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
 
-リリース一覧で最新の Public Preview を選び、Assets の `fpv-course-kit-v…zip` を展開してください。手順はZIP内の README に合わせてください。
+リリース一覧で最新の Public Preview を選び、Assets の `fpv-course-kit-v…zip` を展開してください。手順はZIP内の README に合わせてください。[配布済みと開発中の変更](CHANGELOG.md)
 
 360度映像または学習済みPLYからの復元を推奨します。スマホ単独は検証中です。実寸と通過順を確認してからシミュレーターで試走してください。
 
@@ -109,6 +109,24 @@ python veloci.py verify examples/skyloop-flags.json --path examples/skyloop.csv 
 ```
 
 ゲームを起動し、**Single Player → Change Track → FPVKit_Skyloop_Flags → FLY**。Unity 6 版で保存後に回転の四元数の全成分が符号反転しても、`verify` は同じ姿勢として照合します。[登録・照合・復旧の詳細](docs/veloci.md)
+
+#### 小型機向けに発進台を縮小する
+
+小型機のコースで標準の発進グリッドが最初のゲートに重なる場合は、コースJSONの `start` に `grid_scale` を追加します。[Skyloop](examples/skyloop.json) の例では、元の位置と向きを保ったまま各辺を20%にします。
+
+```json
+{
+  "start": {
+    "position": [0, 0.16, -10],
+    "forward": [0, 0, 1],
+    "grid_scale": 0.2
+  }
+}
+```
+
+- 指定範囲は数値の `0.01`〜`1`。省略時は `1`（原寸）です。上の例は `start` 部分の抜粋です。自分のコースでは `position` と `forward` をそのまま使ってください。
+- 縮小対象は VelociDrone の標準発進グリッド（部品90）のみです。別途 `blocks` で作った台や白線の寸法、ゲートの判定範囲は変わりません。
+- Webプレビューと接触検査では標準グリッドを扱いません。登録前に `layout.json` の `barriers[0].trans.scale` が例では `[20,20,20]` になることを確認し、登録後はゲーム内で発進時とリセット時の位置を確認してください。
 
 #### フラッグの通過順と範囲を設定する
 
