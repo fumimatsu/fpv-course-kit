@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from layout import build, planes
+from layout import build, check_project, planes
 from survey import friendly_error, measure, number, require, unit, vec
 
 
@@ -109,6 +109,7 @@ def encode(data):
 
 def resolve(data, survey):
     """Turn four measured inside corners into a directed rectangular aperture."""
+    check_project(data)
     data = deepcopy(data)
     for gate in data["gates"]:
         if "corners" not in gate:
@@ -144,11 +145,31 @@ def resolve(data, survey):
     return data
 
 
-def generate(data, path=None):
+def lap_route(names, entry, laps):
+    """Entry gates once, then complete laps closed by the lap start."""
+    require(type(laps) is int and laps > 0, "laps must be a positive integer")
+    loop = names[entry:]
+    require(laps * len(loop) <= 10000, "too many crossings")
+    return names[:entry] + loop * laps + loop[:1]
+
+
+def matching_laps(events, names, entry):
+    """Number of complete laps the crossings describe exactly, or None."""
+    ids = [e["id"] for e in events]
+    laps, rest = divmod(len(ids) - entry - 1, len(names) - entry)
+    if laps < 1 or rest or laps * (len(names) - entry) > 10000:
+        return None
+    return laps if ids == lap_route(names, entry, laps) else None
+
+
+def generate(data, path=None, laps=None):
+    """Screen a path. An explicit lap count replaces the project's expected list."""
     track, names, boxes = build(data)
     faces = list(planes(track, names))
     entry = data.get("entry_count", 0)
-    expected = data.get("expected", names + [names[entry]])
+    expected = data.get("expected", lap_route(names, entry, 1))
+    if laps is not None:
+        expected = lap_route(names, entry, laps)
     require(
         isinstance(expected, list) and expected and all(n in names for n in expected),
         "expected must list known gate IDs",
@@ -165,6 +186,11 @@ def generate(data, path=None):
             number(data.get("radius_m", 0.15)),
             number(data.get("max_gap_s", 0.25)),
         )
+        found = matching_laps(report["events"], names, entry)
+        if found and "crossing order or count" in report["warnings"]:
+            report["warnings"].append(
+                f"path holds {found} complete lap(s), add --laps {found} to check them"
+            )
     # Clip-specific expectations may describe only part of a lap. Only time
     # complete circuits in the design order, after a clean screening.
     report["laps"] = []
@@ -193,7 +219,7 @@ def generate(data, path=None):
     return track, scene
 
 
-def draft_course(data, default_opening=None):
+def draft_course(data, default_opening=None, kind=None):
     """Build an editable course.json draft from reviewed-gates.json or reviewed-passes.json."""
     require(isinstance(data, dict), "expected a JSON object")
     if "gates" in data:
@@ -221,6 +247,7 @@ def draft_course(data, default_opening=None):
     gates = []
     seen = {}
     placeholder_openings = []
+    kept_planes = []
     notes = [
         "# Draft course notes / ドラフト確認メモ",
         "",
@@ -229,6 +256,10 @@ def draft_course(data, default_opening=None):
         "- `start`（発進位置・向き）は最初のゲートの4m手前に仮配置しています。実測の発進台に合わせて修正してください。",
     ]
     for i, item in enumerate(raw_items, 1):
+        where = f"{source_kind} item {i}"
+        require(isinstance(item, dict), f"{where}: expected a JSON object")
+        absent = [k for k in ("center", "normal") if k not in item]
+        require(not absent, f"{where}: missing {', '.join(absent)}")
         base_id = str(item.get("id") or f"G{i:02d}").strip() or f"G{i:02d}"
         seen[base_id] = seen.get(base_id, 0) + 1
         gate_id = base_id if seen[base_id] == 1 else f"{base_id}_{seen[base_id]}"
@@ -249,6 +280,19 @@ def draft_course(data, default_opening=None):
         else:
             entry["opening"] = list(fallback_opening)
             placeholder_openings.append(gate_id)
+        # One frame per opening. Shafts and repeated passes keep the plane only.
+        if kind in ("arch", "frame"):
+            repeat = any(
+                g["kind"] != "plane"
+                and np.linalg.norm(np.subtract(g["center"], entry["center"])) < 0.5
+                for g in gates
+            )
+            level = abs(normal[1]) > 0.7
+            entry["kind"] = "plane" if repeat or level else kind
+            if repeat or level:
+                kept_planes.append(gate_id)
+        elif kind:
+            entry["kind"] = kind
         gates.append(entry)
 
     first = gates[0]
@@ -268,6 +312,24 @@ def draft_course(data, default_opening=None):
         )
         notes.append(
             f"- 仮の開口内寸 {fallback_opening} m を設定しました（対象: {', '.join(placeholder_openings)}）。実測の内寸に置き換えてから検証してください。"
+        )
+    if all(g["kind"] == "plane" for g in gates):
+        notes.append(
+            "- Every gate is `plane` (timing only, nothing visible). VelociDrone needs visible parts: set `kind` to `arch` or `frame`, re-run draft with `--kind arch`, or add `blocks`/`beams`."
+        )
+        notes.append(
+            "- 全ゲートが `plane`（計時面のみで見た目なし）です。VelociDrone に登録するには `kind` を `arch` か `frame` にするか、`--kind arch` を付けて作り直すか、`blocks`・`beams` を追加してください。"
+        )
+    elif kind in ("arch", "frame"):
+        notes.append(
+            f"- `{kind}` is a provisional stock frame around each opening, not a measured structure. Check it against the footage."
+        )
+        notes.append(
+            f"- `{kind}` は開口の周りに置いた仮の標準枠です。実物の形とは映像で照合してください。"
+        )
+    if kept_planes:
+        notes.append(
+            f"- Kept as `plane` (repeated opening or horizontal shaft) / `plane` のまま（同じ開口の再通過・水平開口）: {', '.join(kept_planes)}"
         )
     notes.extend(
         [
@@ -322,10 +384,27 @@ def main(argv=None):
         metavar=("WIDTH", "HEIGHT"),
         help="provisional clear opening (m) for draft when source omits opening",
     )
+    parser.add_argument(
+        "--kind",
+        choices=["plane", "arch", "frame"],
+        help="draft gates as timing planes or visible stock frames",
+    )
+    parser.add_argument(
+        "--laps",
+        type=int,
+        help="complete laps in --path, replaces the project's expected list",
+    )
     parser.add_argument("--out", type=Path, required=True, help="new directory")
     args = parser.parse_args(argv)
     try:
         data = json.loads(args.project.read_text(encoding="utf-8-sig"))
+        require(
+            args.kind is None or args.command == "draft", "--kind applies to draft only"
+        )
+        require(
+            args.laps is None or (args.command == "build" and args.path),
+            "--laps applies to build with --path only",
+        )
         if args.command == "measure":
             require(
                 args.path is None and args.points is None and args.opening is None,
@@ -338,7 +417,7 @@ def main(argv=None):
                 args.path is None and args.points is None,
                 "--points and --path apply to build only",
             )
-            draft, note_text = draft_course(data, args.opening)
+            draft, note_text = draft_course(data, args.opening, args.kind)
             files = {
                 "course.json": encode(draft),
                 "draft-notes.md": note_text,
@@ -353,7 +432,7 @@ def main(argv=None):
             )
             data = resolve(data, survey)
             path, synthetic = read_flight(args.path) if args.path else (None, False)
-            track, scene = generate(data, path)
+            track, scene = generate(data, path, args.laps)
             if synthetic:
                 scene["report"]["synthetic"] = True
             status = scene["report"]["status"]

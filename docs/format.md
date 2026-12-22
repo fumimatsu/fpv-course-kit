@@ -25,7 +25,9 @@ python course.py build private/fit.json --points build/survey/points.json --path
 The fit rejects a direction hint over roughly 60° from either normal and a corner residual above 5% of the smaller dimension. For irregular gates measure the usable rectangle and model other geometry with blocks. Never silently square up a leaning post.
 
 ## 3 · Layout
-To start from `reviewed-gates.json` (from `detect.py`) or `reviewed-passes.json` (from `infer.py`), generate a starter project and checklist with `python course.py draft <reviewed.json> [--opening W H] --out build/draft`, then replace provisional start/opening values with measured data.
+To start from `reviewed-gates.json` (from `detect.py`) or `reviewed-passes.json` (from `infer.py`), generate a starter project and checklist with `python course.py draft <reviewed.json> [--opening W H] --out build/draft`, then replace provisional start/opening values with measured data. Gates are timing planes by default. `--kind arch` or `--kind frame` adds a provisional visible frame around each opening, as VelociDrone requires at least one visible part. Repeated passes through one opening and horizontal shafts stay planes.
+
+Unknown or missing keys stop the command with the item name, so a misspelled `entry_count` cannot silently change a lap. Prefix private remarks with an underscore, for example `"_note"`.
 
 - version = 1. start.position is the launch grid pivot. start.forward is projected onto the horizontal plane.
 - gates in timing order. Each id is unique. center is the opening centre, opening is [clear width, clear height], normal points in the required direction, optional up defaults to [0,1,0]. Local right is up cross normal. The right-handed basis is orthonormalized. Alternatively use corners as above.
@@ -57,7 +59,7 @@ python simulate.py examples/course.json --laps 3 --speed 5 --out build/simulatio
 
 The command uses the core requirements. Supply `--points` for corner references as in `course.py build`. The launch, gate centres and signed normals define cubic Bézier segments sampled at 60 Hz. The default is one lap at a nominal 5 m/s. Speed varies along the curves. A preview is limited to 120,000 sampling intervals before the finish and 10,000 repeated gate visits.
 
-Entry gates are visited once. The remaining gates repeat in design order, followed by the lap start for closure. The simulation derives its own expected sequence for the requested lap count. The project and any recording-specific `expected` sequence remain unchanged. For a separate multi-lap `course.py build` check, set `expected` in a copy to the complete planned sequence.
+Entry gates are visited once. The remaining gates repeat in design order, followed by the lap start for closure. The simulation derives its own expected sequence for the requested lap count. The project and any recording-specific `expected` sequence remain unchanged. To check a multi-lap path with `course.py build` or `veloci.py`, pass the same count as `--laps 3`. It replaces `expected` for that run and still requires every crossing in order.
 
 - `synthetic-flight.csv` contains `t,x,y,z,source`. The optional `source` column marks generated rows as `synthetic`. Rebuilding with this CSV preserves the synthetic label. Existing four-column CSV files still work.
 - `layout.json` uses the same encoded geometry as a regular build. `index.html` embeds the trajectory and marks synthetic input.
