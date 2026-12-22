@@ -142,6 +142,54 @@ python existing.py private/course.ply --out build/model-survey
 
 保存した `calibration.json` はそのまま `plan.py --calibration` や `detect.py --calibration` に渡せ、ゲート確認画面やDVR確認画面の保存JSONから `python course.py draft <reviewed.json> --out build/draft` で `course.json` の雛形を作れます。VelociDrone に登録する場合は `--kind arch` を付けると、開口の周りに見える仮の枠も入ります（既定は計時面のみ）。
 
+### 通過判定を正面から検査する / Timing coverage
+
+[同梱デモ](examples/demo.html) をローカルで開き、**次の要確認** → **Turn** を確認してください。ポールの左側を高さ 3.30 m まで通れる設計に対し、実際の判定は 3.00 m まで。上端の **30 cm（面積の9.09%）** が黄色で示されます。デモの軌跡は全ゲートを通るので、経路の結果は `pass` のままです。
+
+```sh
+python course.py build examples/course.json --path examples/flight.csv --review examples/pass-review.json --veloci-placement --out build/timing
+```
+
+`build/timing/index.html` の **正面図** で、進入側から見た判定範囲を選べます。緑は重なり、黄は判定漏れ、赤は必要範囲の外にも反応する部分です。
+
+| 検査対象 | 用意するもの | 確認できること |
+|---|---|---|
+| 閉じた枠・多角形ゲート | 標準の `frame`、または計時面に沿う連番の梁 | 開口のどこが判定から漏れるか、枠外まで反応するか |
+| スラローム・ターンポール | [検査用JSON](examples/pass-review.json) に支柱ID、進行方向から見た左右、軸からの距離、根元からの高さ | 逆側へのはみ出しと上下左右の不足。ポールより高い範囲も指定可能 |
+| 上越え | 上桟と天井の部品ID、両端の余白、桟の上に確保する高さ | 上桟から天井下面まで必要な範囲を覆うか |
+
+`report.json` の `timing_checks` は飛行記録なしでも出ます。デモで検査できるのは5面のうち **Under** と **Turn** の2面です。`unchecked` は基準形状やルールがなく未検査の面です。面積の比較に梁の太さや機体半径は含みません。`--veloci-placement` は登録時と同じ座標変換をローカルで試すオプションです。ゲームのDBや判定面は書き換えません。[検査ルールと上越えの設定例](docs/format.md#6-venue-review)
+
+### 3DGSから室内装飾を作る / Indoor reconstruction
+
+水平・縮尺を合わせた色付きPLYを使います。初めに [座標と縮尺](docs/existing.md) を確認してください。下の範囲は例です。床を Y ≈ 0 m とし、壁に軸を合わせてから X最小・Z最小・X最大・Z最大をメートルで指定します。
+
+```sh
+python indoor_scan.py hall.ply --calibration calibration.json --yaw 0 --bounds -5 -8 17 12 --out build/scan
+python indoor_scan.py hall.ply --calibration calibration.json --yaw 0 --bounds -5 -8 17 12 --course bare.json --ids candidate-ids.json --out build/selected
+```
+
+1. 1行目で床・天井・壁面を推定し、青い天井枠、白色灯、吊り照明、天板、座席などの候補を抽出します。
+2. `build/scan/index.html` の室内・天井・床を切り替え、種類を選んで **選択中の候補を保存**。ダウンロードした `candidate-ids.json` を作業フォルダへ置きます。個別に除外する場合は一覧から該当IDを取り除きます。
+3. 同じPLY・範囲・向きで2行目を実行します。`bare.json` は同じ座標系の装飾追加前のコースです。出力の `course.json` と `review.json` で経路との余裕を確認します。
+
+**LEDトンネル・大型ビジョン・窓側客席** は、[探索範囲と構造の種類](docs/indoor-scan.md) を `regions.json` で指定して半自動で組めます。
+
+```sh
+python venue_features.py hall.ply calibration.json regions.json build/structures --bounds -5 -8 17 12 --yaw 0
+```
+
+門の左右柱と上辺、画面外周、客席の仕切り間隔や座面の高さを `features.json` に、標準部品の配置案を `blocks.json` に出します。必要な部品をコースの `blocks` 配列に加え、既存装飾との重複を確認してください。外壁の厚さ、家具の形、発光部の配色は近似です。画面の映像や3DGSそのものは登録しません。
+
+#### PLYなしで装飾と経路の余裕を試す
+
+```sh
+python furnish.py examples/course.json examples/indoor-anchors.json --out build/hall
+python course.py build build/hall/course.json --path examples/flight.csv --review build/hall/review.json --veloci-placement --out build/hall-preview
+```
+
+[手指定の配置例](examples/indoor-anchors.json) から実況卓、ボックス席、吊り照明、LED門を作ります。**室内装飾** でグループを選ぶと最接近時刻へ移動します。標準部品には当たり判定があります。`report.json` の `decor` で軌跡から機体半径を引いた余裕を確認してください。既存のポール・上越えルールも検査するときは `passes` と `decor` を同じ検査用JSONにまとめます。出力先には毎回新しいフォルダを指定してください。
+
 ---
 
 ## 4. AIエージェントに任せる（Codex / Claude Code / Gemini CLI）
@@ -236,6 +284,8 @@ python existing.py private/course.ply --out build/model-survey
 To measure a real course, see [input formats and examples](docs/format.md). Generated HTML embeds coordinates and the supplied path; treat it as private until reviewed. CLI programs work offline after installation. Using an AI agent may send selected context to its provider. Check your workspace and recording permissions.
 
 ---
+
+For indoor PLY scans and stock scenery, see [indoor reconstruction](docs/indoor-scan.md). In the bundled demo, open the front view for Turn to see a 30 cm gap above the timing plane. [Timing and clearance rules](docs/format.md#6-venue-review) are checked separately from the flight result.
 
 ## Status & license
 

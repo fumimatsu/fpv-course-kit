@@ -66,7 +66,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def placed(data, path, laps=None):
+def placement(data, path):
     """Rigid placement before encoding, including flags, beams and the audit path."""
     start = data["start"]
     rot = axes(vec(start["forward"]) * [1, 0, 1], UP).T
@@ -88,6 +88,11 @@ def placed(data, path, laps=None):
                     item[key] = (rot @ vec(item[key])).tolist()
     if path is not None:
         path = np.column_stack((path[:, 0], path[:, 1:] @ rot.T + shift))
+    return data, path
+
+
+def placed(data, path, laps=None):
+    data, path = placement(data, path)
     track, scene = generate(data, path, laps)
     require(
         len(scene["boxes"]) > 0,
