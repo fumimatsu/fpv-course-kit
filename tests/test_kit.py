@@ -4,6 +4,7 @@ import json
 import struct
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,7 @@ import numpy as np
 import course
 import layout
 import plan
+import simulate
 from survey import axes, measure
 
 EX = Path(__file__).resolve().parents[1] / "examples"
@@ -92,6 +94,60 @@ class KitTests(unittest.TestCase):
         self.data["gates"][2]["id"] = "A"
         with self.assertRaises(ValueError):
             self.report()
+
+    def test_misspelled_and_missing_keys(self):
+        cases = [
+            (
+                lambda d: d.update(entrycount=3),
+                "course: unknown key 'entrycount'.*entry_count",
+            ),
+            (lambda d: d["gates"][1].update(colour="red"), r"gates #2 \(A\).*'color'"),
+            (lambda d: d["gates"][1].pop("center"), r"gates #2 \(A\): missing center"),
+            (lambda d: d["blocks"][0].pop("color"), "blocks #1 .*missing color"),
+            (lambda d: d.pop("version"), "course: missing version"),
+            (lambda d: d["start"].pop("forward"), "start: missing forward"),
+        ]
+        for change, message in cases:
+            data = deepcopy(self.data)
+            change(data)
+            for check in (course.resolve, course.generate):
+                with self.assertRaisesRegex(ValueError, message):
+                    check(data, None)
+        self.data["_note"] = self.data["gates"][0]["_source"] = "kept private"
+        self.assertEqual(self.report()["status"], "pass")
+
+    def test_explicit_laps(self):
+        path = simulate.simulate(self.data, laps=3)[2]
+        warnings = course.generate(self.data, path)[1]["report"]["warnings"]
+        self.assertIn("crossing order or count", warnings)
+        self.assertIn("--laps 3", str(warnings))
+        report = course.generate(self.data, path, 3)[1]["report"]
+        self.assertEqual((report["status"], len(report["laps"])), ("pass", 3))
+        self.assertEqual(
+            course.generate(self.data, path, 2)[1]["report"]["status"], "review"
+        )
+
+    def test_draft_kind(self):
+        def item(name, center, normal, **more):
+            return dict(id=name, kind="plane", center=center, normal=normal, **more)
+
+        data = {
+            "gates": [
+                item("A", [0, 1.3, 0], [0, 0, 1]),
+                item("Up", [0, 1.3, 9], [0.6, 0, 0.8]),
+                item("Back", [0, 1.3, 9], [0, 0, -1]),
+                item("Shaft", [9, 4, 0], [0, -1, 0], up=[1, 0, 0]),
+            ]
+        }
+        draft, notes = course.draft_course(data)
+        self.assertEqual({g["kind"] for g in draft["gates"]}, {"plane"})
+        self.assertIn("--kind arch", notes)
+        draft, notes = course.draft_course(data, None, "arch")
+        self.assertEqual(
+            [g["kind"] for g in draft["gates"]], ["arch", "arch", "plane", "plane"]
+        )
+        self.assertIn("Back, Shaft", notes)
+        self.assertEqual(len(course.generate(draft)[1]["boxes"]), 6)
 
     def test_export(self):
         self.data["gates"][1]["id"] = "</script><script>alert(1)</script>"

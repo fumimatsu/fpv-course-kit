@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from course import generate, path_csv, resolve
+from course import generate, read_flight, resolve
 from layout import COLORS, POLY, UP
 from survey import axes, friendly_error, require, vec
 
@@ -38,7 +38,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def placed(data, path):
+def placed(data, path, laps=None):
     """Rigid placement before encoding, including flags, beams and the audit path."""
     start = data["start"]
     rot = axes(vec(start["forward"]) * [1, 0, 1], UP).T
@@ -58,8 +58,12 @@ def placed(data, path):
                     item[key] = (rot @ vec(item[key])).tolist()
     if path is not None:
         path = np.column_stack((path[:, 0], path[:, 1:] @ rot.T + shift))
-    track, scene = generate(data, path)
-    require(len(scene["boxes"]) > 0, "No visible objects")
+    track, scene = generate(data, path, laps)
+    require(
+        len(scene["boxes"]) > 0,
+        "No visible objects: every gate is a timing plane. Set kind to arch or frame "
+        "(or use course.py draft --kind arch), or add blocks, flags or beams.",
+    )
     require(scene["report"]["status"] != "review", str(scene["report"]["warnings"][:5]))
     return track, scene["report"]
 
@@ -194,9 +198,10 @@ def execute(a):
         and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,30}", a.name),
         "Supply project and a short ASCII track name",
     )
+    path, synthetic = read_flight(a.path) if a.path else (None, False)
+    require(a.laps is None or a.path, "--laps needs --path")
     track, report = placed(
-        resolve(read(a.project), read(a.points) if a.points else None),
-        path_csv(a.path) if a.path else None,
+        resolve(read(a.project), read(a.points) if a.points else None), path, a.laps
     )
     blob = json.dumps(track, separators=(",", ":"), allow_nan=False)
     used = {p["prefab"] for group in track.values() for p in group}
@@ -211,6 +216,7 @@ def execute(a):
         parts=len(track["barriers"]),
         gates=len(track["gates"]),
         screening=report["status"],
+        synthetic=synthetic,
         sha256=digest(blob),
     )
     if a.action == "verify":
@@ -220,6 +226,11 @@ def execute(a):
     if a.action == "check":
         return dict(summary, profile=str(file), available=True)
     require(a.confirm == a.name, "Repeat the name with --confirm NAME to install")
+    require(
+        not synthetic or a.allow_unverified,
+        "This path is synthetic and does not confirm the real route. "
+        "Provide a recorded path, or add --allow-unverified for an editor test.",
+    )
     require(
         report["status"] == "pass" or (not a.path and a.allow_unverified),
         "Provide a passing path or explicitly allow an editor test without a path.",
@@ -247,7 +258,16 @@ def main():
     p.add_argument("--name")
     p.add_argument("--confirm")
     p.add_argument("--out", type=Path)
-    p.add_argument("--allow-unverified", action="store_true")
+    p.add_argument(
+        "--laps",
+        type=int,
+        help="complete laps in --path, replaces the project's expected list",
+    )
+    p.add_argument(
+        "--allow-unverified",
+        action="store_true",
+        help="install for an editor test without a recorded path",
+    )
     a = p.parse_args()
     try:
         print(json.dumps(execute(a), indent=2))

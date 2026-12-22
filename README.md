@@ -92,7 +92,7 @@ python simulate.py examples/course.json --laps 3 --out build/simulation
 python existing.py private/course.ply --out build/model-survey
 ```
 
-保存した `calibration.json` はそのまま `plan.py --calibration` や `detect.py --calibration` に渡せ、ゲート確認画面やDVR確認画面の保存JSONから `python course.py draft <reviewed.json> --out build/draft` で `course.json` の雛形を作れます。
+保存した `calibration.json` はそのまま `plan.py --calibration` や `detect.py --calibration` に渡せ、ゲート確認画面やDVR確認画面の保存JSONから `python course.py draft <reviewed.json> --out build/draft` で `course.json` の雛形を作れます。VelociDrone に登録する場合は `--kind arch` を付けると、開口の周りに見える仮の枠も入ります（既定は計時面のみ）。
 
 ---
 
@@ -100,7 +100,7 @@ python existing.py private/course.ply --out build/model-survey
 
 1. リポジトリを取得し、`AGENTS.md` のあるフォルダを Codex 等で開きます。
 2. 作業用の `private/` フォルダを作り、自分で使用権のある素材を置きます（`.gitignore` 対象のため公開Gitには含まれません）。
-3. 目的に応じて、以下の依頼文をそのまま使えます（Skillが候補に出ない場合は [SKILL.md](.agents/skills/reconstruct-fpv-course/SKILL.md) を指定してください）。
+3. 目的に応じて、以下の依頼文をそのまま使えます（Claude Code では `$reconstruct-fpv-course` の代わりに `/reconstruct-fpv-course` と入力します。Skillが候補に出ない場合は [SKILL.md](.agents/skills/reconstruct-fpv-course/SKILL.md) を指定してください）。
 
 **まずはデモと手元資料の確認から：**
 
