@@ -1,6 +1,9 @@
 import importlib.util
 import json
+import shutil
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -106,3 +109,118 @@ class Candidates(unittest.TestCase):
             self.assertNotIn("MAP_BASE64", html)
             self.assertNotIn("/*MODEL*/null", html)
             self.assertIn(json.dumps(items), html)
+
+    def test_empty_filters(self):
+        info = {}
+        for points, span, height, threshold, reason, hint in [
+            (frame() * 0.5, 2.8, 2.8, 21, "insufficient_posts", "scale"),
+            (frame(), 1.6, 2.8, 21, "span_mismatch", "--span"),
+            (frame(), 2.8, 4, 21, "frame_geometry", "--height"),
+            (frame(top=False), 2.8, 2.8, 21, "frame_geometry", "rails"),
+            (frame(), 3, 2.8, 24, "below_min_score", "--min-score"),
+        ]:
+            with self.subTest(reason=reason, height=height):
+                self.assertFalse(
+                    d.detect(points, span, height, 0.45, threshold, diagnostics=info)
+                )
+                self.assertEqual(info["reason"], reason)
+                self.assertIn(hint, info["hint_en"])
+                self.assertTrue(info["hint_ja"])
+                if reason == "insufficient_posts":
+                    self.assertIsNone(info["median_nearest_post_m"])
+                else:
+                    self.assertAlmostEqual(
+                        info["median_nearest_post_m"], 2.8, delta=0.06
+                    )
+                if reason == "below_min_score":
+                    self.assertLess(info["best_score"], threshold)
+                    self.assertEqual(info["matching_pairs"], 1)
+        self.assertEqual(
+            d.detect(frame(), 2.8, 2.8, 0.45, diagnostics=info),
+            d.detect(frame(), 2.8, 2.8, 0.45),
+        )
+        self.assertEqual(info, {})
+
+    def test_single_post(self):
+        post = frame(top=False)[::2]
+        info = {}
+        self.assertFalse(d.detect(post, 2.8, 2.8, 0.45, diagnostics=info))
+        self.assertEqual(info["post_count"], 1)
+        self.assertEqual(info["reason"], "insufficient_posts")
+        self.assertIsNone(info["median_nearest_post_m"])
+
+    def test_cli_no_candidates(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ply = root / "frames.ply"
+            xyz = np.vstack([frame() + [0, 0, z] for z in (0, 8, 16)])
+            ply.write_bytes(
+                (
+                    f"ply\nformat binary_little_endian 1.0\nelement vertex {len(xyz)}\n"
+                    "property float x\nproperty float y\nproperty float z\nend_header\n"
+                ).encode()
+                + xyz.astype("<f4").tobytes()
+            )
+
+            def run(name, scale, span):
+                return subprocess.run(
+                    [
+                        sys.executable,
+                        str(Path(d.__file__)),
+                        str(ply),
+                        "--frame",
+                        "y-up",
+                        "--meters-per-unit",
+                        str(scale),
+                        "--span",
+                        str(span),
+                        "--height",
+                        "2.8",
+                        "--out",
+                        str(root / name),
+                    ],
+                    capture_output=True,
+                )
+
+            normal = run("valid", 1, 2.8)
+            self.assertEqual(normal.returncode, 0, normal.stderr)
+            self.assertEqual(
+                json.loads(normal.stdout), {"status": "review_required", "count": 3}
+            )
+            width = run("width", 1, 1.6)
+            self.assertEqual(width.returncode, 0, width.stderr)
+            result = json.loads(width.stdout)
+            self.assertEqual(result["status"], "no_candidates")
+            self.assertEqual(result["count"], 0)
+            info = result["diagnostics"]
+            self.assertEqual(info["post_count"], 6)
+            self.assertEqual(info["matching_pairs"], 0)
+            self.assertEqual(info["reason"], "span_mismatch")
+            self.assertAlmostEqual(info["median_nearest_post_m"], 2.8, delta=0.06)
+            report = json.loads(
+                (root / "width/candidates.json").read_text(encoding="utf8")
+            )
+            self.assertEqual(report["diagnostics"], info)
+            self.assertEqual(report["candidates"], [])
+            self.assertEqual(report["span"], 1.6)
+            self.assertEqual(report["meters_per_unit"], 1)
+            page = root / "width/index.html"
+            self.assertIn(json.dumps(info), page.read_text(encoding="utf8"))
+            if shutil.which("node"):
+                subprocess.run(
+                    [
+                        "node",
+                        str(Path(__file__).with_name("empty-review.mjs")),
+                        str(page),
+                    ],
+                    check=True,
+                )
+            small = run("scale", 0.5, 2.8)
+            self.assertEqual(small.returncode, 0, small.stderr)
+            self.assertEqual(
+                json.loads(small.stdout)["diagnostics"]["reason"], "insufficient_posts"
+            )
+            self.assertEqual(run("width", 1, 2.8).returncode, 1)
+            unusable = run("unusable", 0.01, 2.8)
+            self.assertEqual(unusable.returncode, 1)
+            self.assertIn(b"No usable points", unusable.stderr)

@@ -3,8 +3,12 @@
 <title>FPV Course Kit · Gate review</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:20px;max-width:1450px;background:#0b1320;color:#e4edf4;font:15px/1.45 system-ui}header,nav,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:21px}small,p{color:#afc1d2}main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px}article,aside{background:#101e2f;border:1px solid #29394e;border-radius:14px;padding:12px;align-self:start}#map{position:relative}#map img,canvas{display:block;width:100%;border-radius:8px}#map svg{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}select,input,button{background:#203247;color:inherit;font:inherit;border:1px solid #425467;padding:7px;border-radius:6px}button,select{cursor:pointer}button:hover{border-color:#76ead2}button:disabled{opacity:.4;cursor:default}select{flex:1}input{width:95px}strong,#info{color:#7fe8d5}#add{background:#82e5cd;color:#0e2130;font-weight:bold}ol{max-height:140px;overflow:auto}#section{background:#091421;margin:10px 0}label{display:grid;gap:3px}aside p{margin:8px 0}#message{color:#ffd486;overflow-wrap:anywhere} @media(max-width:840px){main{grid-template-columns:1fr}body{padding:10px}}
+#diagnostics{color:#ffd486;background:#202634;padding:14px;border-radius:8px;line-height:1.6;white-space:pre-line}
+body.empty main{grid-template-columns:1fr}body.empty aside,body.empty article p{display:none}
+body.empty #map svg{display:none}
 </style>
 <header><h1>FPV Course Kit　/　Gate review（ゲート候補確認）</h1><strong id="count"></strong></header>
+<p id="diagnostics" role="status" hidden></p>
 <main><article><div id="map"><img src="data:image/png;base64,MAP_BASE64" alt="Top-down XZ map"><svg viewBox="0 0 1400 1200" aria-label="Select the nearest candidate"><circle id="marker" r="27" fill="#fbb54d33" stroke="#ffba54" stroke-width="4"/><path id="arrow" stroke="#ffba54" stroke-width="6" fill="none"/></svg></div>
 <p>枠の近くをクリックして選択（同じ場所を再クリックで上下段を切替）。オレンジ矢印は通過方向の仮表示です。DVRで確認してください。<br>Click near a frame to select it. Click again to cycle through stacked levels. Check direction against DVR.</p></article>
 <aside><nav><button id="prev" aria-label="Previous">‹</button><select id="list" aria-label="Candidate"></select><button id="next" aria-label="Next">›</button></nav>
@@ -43,7 +47,16 @@ function draw(){
 function select(i){current=(i+gates.length)%gates.length;sign=1;el('message').textContent='';draw()}
 el('count').textContent=gates.length+' candidates · review required'
 refresh()
-if(!gates.length){document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);el('marker').style.display='none';el('message').textContent='No candidates. Check scale, ground, height and capture coverage.'}
+if(!gates.length){
+ const d=meta.diagnostics
+ document.body.classList.add('empty')
+ el('count').textContent='0 candidates / 候補なし'
+ el('diagnostics').hidden=false
+ el('diagnostics').textContent=[
+  '支柱候補 / Posts '+d.post_count+' · 幅が一致する組 / Matching pairs '+d.matching_pairs,
+  d.hint_ja,d.hint_en
+ ].join('\n')
+}
 else{
  gates.forEach(g=>list.add(new Option(g.id+' · '+g.center[1].toFixed(2)+' m · '+g.score.toFixed(1)+'/24')))
  list.onchange=()=>select(list.selectedIndex)
