@@ -213,6 +213,19 @@ class TestVeloci(unittest.TestCase):
             with self.assertRaises(ValueError):
                 generate(data, None)
 
+    def test_small_launch_grid(self):
+        data = v.read(self.a.project)
+        initial, _ = v.placed(json.loads(json.dumps(data)), None)
+        self.assertEqual(initial["barriers"][0]["trans"]["scale"], [100]*3)
+        data["start"]["grid_scale"] = 0.2
+        small, _ = v.placed(json.loads(json.dumps(data)), None)
+        initial["barriers"][0]["trans"]["scale"] = [20]*3
+        self.assertEqual(initial, small)
+        for bad in (True, 0, -1, 1.1, "0.2"):
+            data["start"]["grid_scale"] = bad
+            with self.assertRaises(ValueError):
+                v.placed(json.loads(json.dumps(data)), None)
+
     def test_rotated_start(self):
         data = v.read(self.a.project)
         data["start"]["forward"] = [1, 0, 0]
