@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import sqlite3
 import tempfile
@@ -9,6 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+import simulate
 import veloci as v
 from course import generate, path_csv
 
@@ -43,6 +46,7 @@ class TestVeloci(unittest.TestCase):
             project=EX / "skyloop.json",
             confirm="Trial",
             allow_unverified=False,
+            laps=None,
             out=self.root / "before",
         )
 
@@ -87,6 +91,36 @@ class TestVeloci(unittest.TestCase):
         a.path = None
         with self.assertRaisesRegex(ValueError, "passing path"):
             v.execute(a)
+
+    def test_synthetic_path_needs_explicit_consent(self):
+        a = self.a
+        a.project = self.root / "course.json"
+        a.project.write_bytes((EX / "course.json").read_bytes())
+        a.path = self.root / "sim" / "synthetic-flight.csv"
+        with contextlib.redirect_stdout(io.StringIO()):
+            simulate.main([str(a.project), "--laps", "3", "--out", str(a.path.parent)])
+        with self.assertRaisesRegex(ValueError, "--laps 3"):
+            v.execute(a)
+        a.laps = 3
+        self.assertTrue(v.execute(a)["synthetic"])
+        a.action = "install"
+        with patch.object(v, "game_closed"):
+            with self.assertRaisesRegex(ValueError, "synthetic"):
+                v.execute(a)
+            self.assertFalse(a.out.exists())
+            a.allow_unverified = True
+            v.execute(a)
+        receipt = json.loads((a.out / "receipt.json").read_text(encoding="utf8"))
+        self.assertTrue(receipt["synthetic"])
+
+    def test_plane_only_course_explains_next_step(self):
+        data = v.read(self.a.project)
+        for key in ("flags", "beams", "blocks"):
+            data.pop(key, None)
+        for gate in data["gates"]:
+            gate["kind"] = "plane"
+        with self.assertRaisesRegex(ValueError, "--kind arch"):
+            v.placed(data, None)
 
     def test_wrong_catalog(self):
         with closing(v.database(self.a.profile / "settings.db", "rw")) as db:

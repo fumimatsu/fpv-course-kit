@@ -1,5 +1,7 @@
 """Prepare stock block and timing-plane layout data. No access to simulator state."""
 
+from difflib import get_close_matches
+
 import numpy as np
 
 from survey import axes, number, require, unit, vec
@@ -17,6 +19,51 @@ POLY = dict(
         range(3403, 3413),
     )
 )
+
+
+# Required, then optional keys. Keys starting with "_" are free for private notes.
+PROJECT = (
+    ("version", "start", "gates"),
+    ("entry_count", "expected", "blocks", "flags", "beams", "radius_m", "max_gap_s"),
+)
+ITEMS = dict(
+    start=(("position", "forward"), ()),
+    gates=(
+        ("id", "kind", "normal", "center", "opening"),
+        ("up", "corners", "color", "thickness"),
+    ),
+    blocks=(("id", "center", "normal", "size", "color"), ("up",)),
+    flags=(("id", "base", "toward", "size", "color"), ()),
+    beams=(("id", "a", "b", "front", "section", "color"), ()),
+)
+
+
+def check_keys(item, spec, where):
+    needed, extra = spec
+    require(isinstance(item, dict), f"{where}: expected a JSON object")
+    for key in item:
+        if key in needed or key in extra or key.startswith("_"):
+            continue
+        close = get_close_matches(key.lower(), needed + extra, 1, 0.7)
+        hint = f", did you mean '{close[0]}'?" if close else ""
+        raise ValueError(f"{where}: unknown key '{key}'{hint}")
+    if "corners" in item:
+        needed = [k for k in needed if k not in ("center", "opening")]
+    missing = [k for k in needed if k not in item]
+    require(not missing, f"{where}: missing {', '.join(missing)}")
+
+
+def check_project(data):
+    """Reject misspelled or missing keys before they silently change a course."""
+    check_keys(data, PROJECT, "course")
+    check_keys(data["start"], ITEMS["start"], "start")
+    for group in ("gates", "blocks", "flags", "beams"):
+        items = data.get(group, [])
+        require(isinstance(items, list), f"{group}: expected a list")
+        for i, item in enumerate(items, 1):
+            name = item.get("id") if isinstance(item, dict) else None
+            where = f"{group} #{i}" + (f" ({name})" if name else "")
+            check_keys(item, ITEMS[group], where)
 
 
 def quaternion(r):
@@ -59,6 +106,7 @@ def part(prefab, pivot, basis, scale):
 
 
 def build(data):
+    check_project(data)
     require(data["version"] == 1, "unsupported version")
     start = data["start"]
     f = unit(vec(start["forward"]) * [1, 0, 1])
