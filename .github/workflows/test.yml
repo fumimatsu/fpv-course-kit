@@ -23,3 +23,5 @@ jobs:
       - run: node tests/viewer.mjs build/demo/index.html
       - run: python course.py build examples/skyloop.json --path examples/skyloop.csv --out build/skyloop
       - run: node tests/viewer.mjs build/skyloop/index.html skyloop
+      - run: python course.py build examples/skyloop-flags.json --path examples/skyloop.csv --out build/skyloop-flags
+      - run: node tests/viewer.mjs build/skyloop-flags/index.html skyloop-flags

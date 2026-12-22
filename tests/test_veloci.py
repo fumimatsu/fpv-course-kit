@@ -53,6 +53,8 @@ class TestVeloci(unittest.TestCase):
     def test_insert_and_collision(self):
         a = self.a
         self.assertTrue(v.execute(a)["available"])
+        self.assertTrue(v.execute(a)["synthetic"])
+        a.allow_unverified = True
         with closing(v.database(self.file)) as c:
             self.assertIsNone(v.row(c, "Trial"))
         a.action = "install"
@@ -69,16 +71,53 @@ class TestVeloci(unittest.TestCase):
                 json.loads(value[2])["barriers"][0]["trans"]["pos"], [-8188, 16, 6482]
             )
         a.action = "verify"
-        self.assertEqual(v.execute(a)["verified_id"], receipt["verified_id"])
+        result = v.execute(a)
+        self.assertEqual(result["verified_id"], receipt["verified_id"])
+        self.assertTrue(result["byte_identical"])
+        self.assertEqual(result["rotation_sign_flips"], 0)
         for name in ["trial", "EXISTING"]:
             a.action = "install"
             a.confirm = a.name = name
             with self.assertRaisesRegex(ValueError, "already exists"):
                 v.execute(a)
 
+    def test_saved_rotations(self):
+        a = self.a
+        track, _ = v.placed(v.read(a.project), path_csv(a.path))
+        for group in ("gates", "barriers"):
+            tr = track[group][0]["trans"]
+            tr["rot"] = [-x for x in tr["rot"]]
+        value = json.dumps(track, sort_keys=True, indent=2)
+        with closing(v.database(self.file, "rw")) as db:
+            db.execute("INSERT INTO tracks VALUES(4,16,'Trial',?,0,0,0,1,'',0)", (value,))
+            db.commit()
+        a.action = "verify"
+        result = v.execute(a)
+        self.assertEqual(result["rotation_sign_flips"], 2)
+        self.assertFalse(result["byte_identical"])
+        self.assertEqual(result["saved_sha256"], v.digest(value))
+        with closing(v.database(self.file)) as db:
+            self.assertEqual(v.row(db, a.name)[2], value)
+
+    def test_reject_real_changes(self):
+        track, _ = v.placed(v.read(self.a.project), path_csv(self.a.path))
+        for field in ("pos", "scale", "rot"):
+            saved = json.loads(json.dumps(track))
+            saved["gates"][1]["trans"][field][0] += 1
+            with self.assertRaisesRegex(ValueError, "Different gates"):
+                v.verify_saved(json.dumps(saved), track)
+        for saved in (dict(track, extra=[]), dict(track, gates=track["gates"][::-1])):
+            with self.assertRaisesRegex(ValueError, "Different"):
+                v.verify_saved(json.dumps(saved), track)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            v.verify_saved('{"gates":[],"gates":[]}', track)
+
     def test_refuse(self):
         a = self.a
         a.action = "install"
+        with self.assertRaisesRegex(ValueError, "synthetic"):
+            v.execute(a)
+        a.allow_unverified = True
         a.confirm = "oops"
         with self.assertRaisesRegex(ValueError, "confirm"):
             v.execute(a)
@@ -88,6 +127,7 @@ class TestVeloci(unittest.TestCase):
                 v.execute(a)
         with closing(v.database(self.file)) as c:
             self.assertIsNone(v.row(c, "Trial"))
+        a.allow_unverified = False
         a.path = None
         with self.assertRaisesRegex(ValueError, "passing path"):
             v.execute(a)
@@ -141,6 +181,37 @@ class TestVeloci(unittest.TestCase):
         data["blocks"][0]["center"] = [0, 1.5, 0]
         with self.assertRaisesRegex(ValueError, "contact"):
             v.placed(data, path_csv(self.a.path))
+
+    def test_flag_course(self):
+        data = v.read(EX / "skyloop-flags.json")
+        path = path_csv(self.a.path)
+        base, _ = generate(v.read(self.a.project), path)
+        track, scene = generate(data, path)
+        self.assertEqual(track["barriers"], base["barriers"])
+        self.assertEqual([g["gate"] for g in track["gates"]], list(range(8)))
+        self.assertEqual(scene["report"]["status"], "pass")
+        self.assertEqual(len(scene["report"]["events"]), 17)
+        self.assertEqual(len(scene["report"]["laps"]), 2)
+        np.testing.assert_allclose([scene["faces"][i]["center"] for i in (3, 4, 7)],
+                         [[4, 1.8, 8], [11, 1.8, 9.4], [7.5, 1.8, -17]])
+        data["start"]["forward"] = [1, 0, 0]
+        _, report = v.placed(data, path)
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(len(report["events"]), 17)
+
+    def test_flag_limits(self):
+        for update in (dict(side="left"), dict(range_m=[0.4, 2]),
+                       dict(height_m=[2, 4]), dict(normal=[-1, 0, 0], side="left")):
+            data = v.read(EX / "skyloop-flags.json")
+            data["gates"][3].update(update)
+            _, scene = generate(data, path_csv(self.a.path))
+            self.assertEqual(scene["report"]["status"], "review", update)
+        for update in (dict(flag="unknown"), dict(side="wrong"), dict(range_m=[3, 2]),
+                       dict(height_m=[0, 0]), dict(normal=[1, 1, 0]), dict(center=[1, 1, 1])):
+            data = v.read(EX / "skyloop-flags.json")
+            data["gates"][3].update(update)
+            with self.assertRaises(ValueError):
+                generate(data, None)
 
     def test_rotated_start(self):
         data = v.read(self.a.project)

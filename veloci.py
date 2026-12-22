@@ -34,6 +34,34 @@ def digest(value):
     return hashlib.sha256(value.encode("utf8")).hexdigest()
 
 
+def unique_fields(pairs):
+    fields = dict(pairs)
+    require(len(fields) == len(pairs), "Duplicate field in saved track")
+    return fields
+
+
+def verify_saved(value, track):
+    """Compare the complete local track, allowing only equivalent rotations and JSON formatting."""
+    saved = json.loads(value, object_pairs_hook=unique_fields)
+    require(isinstance(saved, dict), "Invalid saved track")
+    flips = 0
+    for group, parts in track.items():
+        actual = saved.get(group)
+        require(isinstance(actual, list) and len(actual) == len(parts), f"Different {group}")
+        for i, (part, ref) in enumerate(zip(actual, parts)):
+            label = f"Different {group}[{i}]"
+            require(isinstance(part, dict) and isinstance(part.get("trans"), dict), label)
+            transform = part["trans"]
+            q = transform.get("rot")
+            expected = ref["trans"]["rot"]
+            if isinstance(q, list) and all(type(x) is int for x in q) and q == [-x for x in expected]:
+                transform["rot"] = expected
+                flips += 1
+            require(json.dumps(part, sort_keys=True) == json.dumps(ref, sort_keys=True), label)
+    require(saved.keys() == track.keys(), "Different saved track fields")
+    return flips
+
+
 def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
@@ -52,6 +80,8 @@ def placed(data, path, laps=None):
     ]:
         for item in [start] if field == "start" else data.get(field, []):
             for key in positions:
+                if field == "gates" and item["kind"] == "flag":
+                    continue  # Its centre is derived from the transformed pole in build().
                 item[key] = (rot @ vec(item[key]) + shift).tolist()
             for key in directions:
                 if key in item:
@@ -220,8 +250,15 @@ def execute(a):
         sha256=digest(blob),
     )
     if a.action == "verify":
-        require(old and old[1:] == (SCENE, blob, 0, 0), "Missing or different track")
-        return dict(summary, verified_id=old[0])
+        require(
+            old and old[1] == SCENE and old[3:] == (0, 0) and isinstance(old[2], str),
+            "Missing or different local track",
+        )
+        flips = verify_saved(old[2], track)
+        return dict(
+            summary, verified_id=old[0], saved_sha256=digest(old[2]),
+            byte_identical=old[2] == blob, rotation_sign_flips=flips,
+        )
     require(old is None, "Name already exists, choose a new one")
     if a.action == "check":
         return dict(summary, profile=str(file), available=True)
