@@ -29,7 +29,7 @@ To start from `reviewed-gates.json` (from `detect.py`) or `reviewed-passes.json`
 
 Unknown or missing keys stop the command with the item name, so a misspelled `entry_count` cannot silently change a lap. Prefix private remarks with an underscore, for example `"_note"`.
 
-- version = 1. start.position is the launch grid pivot. start.forward is projected onto the horizontal plane.
+- version = 1. start.position is the launch grid pivot. start.forward is projected onto the horizontal plane. Optional start.grid_scale (0.01 to 1, default 1) uniformly shrinks only the stock launch grid (90) in the simulator export. Set the physical platform size separately in blocks. The grid itself is excluded from the preview and collision audit.
 - gates in timing order. Each id is unique. center is the opening centre, opening is [clear width, clear height], normal points in the required direction, optional up defaults to [0,1,0]. Local right is up cross normal. The right-handed basis is orthonormalized. Alternatively use corners as above.
 - kind is arch (posts and top), frame (four sides), plane (timing only), or flag (timing plane derived from a pole, see below). Frame members extend outside the opening. thickness defaults to 0.12 m. Colors are black white red orange yellow green cyan blue purple pink redpink lightblue darkgreen.
 - entry_count defaults to 0. The first N gates are entry-only. The next gate starts and finishes the lap. Use at least two lap gates. The default check expects all gates followed by the lap start again. For a particular clip, expected can be an array of IDs listing **all physical crossings**, including repeats, entry and overpasses. This does not change the simulator gate flags. Choose this list from independent evidence.
