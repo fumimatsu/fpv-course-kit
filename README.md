@@ -2,7 +2,7 @@
 
 [Download / ダウンロード](https://github.com/fumimatsu/fpv-course-kit/releases) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
 
-リリース一覧で最新の Public Preview を選び、Assets の `fpv-course-kit-v…zip` を展開してください。手順はZIP内の README に合わせてください。[配布済みと開発中の変更](CHANGELOG.md)
+リリース一覧で最新の Public Preview を選び、Assets の `fpv-course-kit-v…zip` を展開してください。手順はZIP内の README に合わせてください。[配布済みと開発中の変更](CHANGELOG.md) · [別PCでの新規導入チェック](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
 
 360度映像または学習済みPLYからの復元を推奨します。スマホ単独は検証中です。実寸と通過順を確認してからシミュレーターで試走してください。
 
