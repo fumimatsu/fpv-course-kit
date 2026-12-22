@@ -13,4 +13,4 @@ node tests/viewer.mjs examples/demo.html
 python simulate.py examples/course.json --laps 3 --out build/simulation
 ```
 
-Confirm `build/simulation/report.json` shows `synthetic` set to true, status `pass` and three laps. The archive must contain the repository skill under `.agents/` and no local recordings, exports or private workspace files.
+Confirm `build/simulation/report.json` shows `synthetic` set to true, status `pass` and three laps. The archive must contain `simulate.py`, the shared skill under `.agents/` and the Claude Code entry point under `.claude/`. Check that it contains no local recordings, exports or private workspace files.

@@ -68,26 +68,31 @@ def empty_diagnostics(axes, pairs, candidates, span, height, tol, min_score):
     best = max((c["score"] for c in candidates), default=None)
     if count < 2:
         reason = "insufficient_posts"
-        ja = "縮尺、上方向、地面、--height と支柱の撮影範囲を確認してください。"
-        en = "Check scale, up axis, ground, --height and coverage of the posts."
+        ja = "支柱候補が2本未満です。地面と支柱の撮影範囲を確認してください。"
+        en = "Fewer than two posts. Check ground level and capture coverage."
     elif not pairs:
         reason = "span_mismatch"
-        ja = (
-            f"--span {span:g} ± {tol:g} m。最近傍の支柱間隔の中央値は約 {spacing:g} m（参考値）。"
-            "縮尺と支柱の中心間隔を実測値で確認してください。"
-        )
-        en = (
-            f"--span {span:g} ± {tol:g} m. Median nearest post spacing is about {spacing:g} m "
-            "(reference only). Check scale and measured post centre spacing."
-        )
+        ja = f"指定幅に合う組がありません（許容差 ±{tol:g} m）。"
+        en = f"No pairs match the requested span within ±{tol:g} m."
     elif not candidates:
         reason = "frame_geometry"
-        ja = f"--height {height:g} m と縮尺を確認し、横棒や支柱の欠損、開口部の遮蔽を調べてください。"
-        en = f"Check --height {height:g} m, scale, missing rails or posts and blocked openings."
+        ja = "横棒や支柱の欠損、開口部の遮蔽を調べてください。"
+        en = "Check for missing rails or posts and blocked openings."
     else:
         reason = "below_min_score"
         ja = f"最高スコア {best:.4g}。--min-score {min_score:g} を下げて弱い候補を目視確認してください。"
         en = f"Best score {best:.4g}. Lower --min-score {min_score:g} to inspect weaker proposals."
+    if spacing is not None:
+        ja += f" 最近傍の支柱間隔の中央値は約 {spacing:g} m（参考値）。"
+        en += f" Median nearest post spacing is about {spacing:g} m (reference only)."
+    ja += (
+        f" 縮尺（--meters-per-unit）、--span {span:g} m、--height {height:g} m と"
+        "上方向（--frame）を確認してください。"
+    )
+    en += (
+        f" Check scale (--meters-per-unit), --span {span:g} m, --height {height:g} m "
+        "and up axis (--frame)."
+    )
     return {
         "reason": reason,
         "post_count": count,
