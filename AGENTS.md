@@ -1,4 +1,5 @@
 # FPV Course Kit
+- Before committing or pushing, follow [Git privacy](docs/git-privacy.md). Check local hooks and use GitHub noreply identities. Check annotated tags as well as commits. Never push pre-cleanup history.
 - For an existing trained PLY start with [model inspection](docs/existing.md). Skip capture, trainer setup and retraining unless requested. Save calibration.json and pass it to both plan.py and detect.py via --calibration. Use course.py draft on reviewed exports. Read draft-notes.md and verify provisional dimensions and start before simulator testing.
 - For raw HDZero localization follow [docs/raw-dvr.md](docs/raw-dvr.md). Check camera, mask, scale, ground and timestamps. Preserve omitted intervals. Run the optional tests with requirements-dvr.txt.
 - For registered DVR paths use [docs/dvr.md](docs/dvr.md). Check coordinates, time origin and lap windows before inference. Keep the independent flight evidence separate from gate-snapped paths. Do not silently complete missing segments.

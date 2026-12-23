@@ -316,3 +316,7 @@ The optional [local VelociDrone installer](docs/veloci.md) is unofficial and Win
 This independent community project includes no simulator binaries and has no affiliation with Spirula Studio, VelociDrone or OpenAI.
 
 [MIT](LICENSE) applies to this kit and its synthetic fixtures. Third-party applications, user footage and dependencies retain their own terms.
+
+## Contributing / 開発に参加する方へ
+
+[Set up Git email privacy checks before your first push / 初回の送信前にメール保護を設定](docs/git-privacy.md)
