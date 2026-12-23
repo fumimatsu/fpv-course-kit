@@ -2,6 +2,14 @@
 
 [配布済みのZIP](https://github.com/fumimatsu/fpv-course-kit/releases) と開発中の変更を分けて記載します。ZIPを使う場合は同梱のREADMEを参照してください。
 
+## [v0.1.1](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.1) — 2026-12-23
+
+Windows 版 VelociDrone のスラロームや折り返しで、標準のポール専用判定を選べるようになりました。従来の矩形判定が既定です。
+
+- **使い方**　`veloci.py check`、`install`、`verify` に同じ `--native-poles examples/native-poles.json` を指定します。設定例では `Turn` のみを専用部品に切り替えます。
+- **確認範囲**　Windows の Unity 6 版で、4か所を置き換えたコースの新規登録、読み戻し、Hummingbird RS でのスタート画面表示を確認しました。
+- **制約**　ゲームへの登録は非公式で、専用判定は実験機能です。Web プレビューと自動検査は従来の矩形を使います。専用部品が反応する高さ・距離・逆側での挙動は試走で確認してください。
+
 ## [v0.1.0](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.0) — 2026-12-22
 
 初の正式版です。Windows・macOS・Linux での測量、コース生成、飛行軌跡の検査、3Dプレビューを対象とします。

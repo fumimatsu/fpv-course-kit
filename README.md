@@ -1,8 +1,8 @@
-# FPV Course Kit v0.1.0
+# FPV Course Kit v0.1.1
 
-[正式版 ZIP をダウンロード / Download v0.1.0](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.0/fpv-course-kit-v0.1.0.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.0/fpv-course-kit-v0.1.0.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+[正式版 ZIP をダウンロード / Download v0.1.1](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.1/fpv-course-kit-v0.1.1.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.1/fpv-course-kit-v0.1.1.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
 
-`fpv-course-kit-v0.1.0.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
+`fpv-course-kit-v0.1.1.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
 
 **正式版の対象**は Windows・macOS・Linux での測量、コース生成、飛行軌跡の検査、3Dプレビューです。学習済みPLYまたは360度映像からの復元を推奨します。実寸と通過順は現地の資料で確認してください。
 
@@ -182,7 +182,7 @@ python course.py build examples/course.json --path examples/flight.csv --review 
 
 ### ポール専用判定を試す（Windows・Unity 6 版）
 
-**main ブランチの実験機能です。公開済みの v0.1.0 ZIP には含まれません。** スラロームや折り返しで、支柱の指定側を回る判定を試せます。見た目の支柱と通過順はそのままです。
+**v0.1.1 で追加した実験機能です。** スラロームや折り返しで、支柱の指定側を回る判定を試せます。見た目の支柱と通過順はそのままです。
 
 | 比較項目 | 従来の矩形判定（既定） | ポール専用判定（`--native-poles`） |
 |---|---|---|
@@ -294,7 +294,7 @@ python course.py build build/hall/course.json --path examples/flight.csv --revie
 
 ## English quick start
 
-Download the [v0.1.0 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.0/fpv-course-kit-v0.1.0.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
+Download the [v0.1.1 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.1/fpv-course-kit-v0.1.1.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
 
 Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
 
@@ -342,7 +342,7 @@ For indoor PLY scans and stock scenery, see [indoor reconstruction](docs/indoor-
 
 ## Status & license
 
-**v0.1.0 is the first stable release.** It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
+**v0.1.1 is a stable patch release.** The unofficial Windows adapter adds experimental `--native-poles` support for slalom and turn poles. Rectangular timing remains the default and is used for preview checks. It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
 
 The optional [local VelociDrone installer](docs/veloci.md) is unofficial and Windows-only. Pilots flew Skyloop and Skyloop Flags on the Windows Unity 6 build (6000.3.26f1). In-game timing on the wrong side of a flag or outside its range remains unverified.
 
