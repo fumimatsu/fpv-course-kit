@@ -39,6 +39,7 @@ class TestVeloci(unittest.TestCase):
             c.commit()
         self.a = SimpleNamespace(
             profile=folder,
+            native_poles=None,
             action="check",
             name="Trial",
             points=None,
@@ -49,6 +50,55 @@ class TestVeloci(unittest.TestCase):
             laps=None,
             out=self.root / "before",
         )
+
+    def test_native_pole_roundtrip(self):
+        a = self.a
+        a.project, a.path = EX / "course.json", EX / "flight.csv"
+        a.native_poles = EX / "native-poles.json"
+        before, _ = v.placed(v.read(a.project), path_csv(a.path))
+        with self.assertRaisesRegex(ValueError, "Incompatible part 2231"):
+            v.execute(a)
+        with closing(v.database(a.profile / "settings.db", "rw")) as c:
+            c.execute("INSERT INTO trackprefabs VALUES(2231,'DefaultInvisibleFlagPole',1)")
+            c.commit()
+        check = v.execute(a)
+        self.assertEqual(check["native_poles"][0]["id"], "Turn")
+        a.action, a.allow_unverified = "install", True
+        with patch.object(v, "game_closed"):
+            v.execute(a)
+        with closing(v.database(self.file)) as c:
+            saved = json.loads(v.row(c, a.name)[2])
+        pole = saved["gates"][-1]
+        self.assertEqual(pole["prefab"], 2231)
+        self.assertEqual(pole["trans"]["scale"], [10000]*3)
+        self.assertEqual(pole["trans"]["pos"], [-7853, 0, 6982])
+        saved["gates"][-1] = before["gates"][-1]
+        self.assertEqual(saved, before)
+        a.action = "verify"
+        self.assertTrue(v.execute(a)["byte_identical"])
+
+    def test_native_pole_rotated_reverse_and_elevation(self):
+        from layout import rotation
+
+        for direction, side in ((-1, "left"), (1, "right")):
+            data = v.read(EX / "course.json")
+            data["start"]["forward"] = [1, 0, 0]
+            data["gates"][-1]["normal"] = [0, 0, direction]
+            data["blocks"][0]["center"][1] += 1.45
+            data["gates"][-1]["center"][1] += 1.45
+            spec = v.read(EX / "native-poles.json")
+            spec["passes"]["Turn"]["side"] = side
+            track, _ = v.placed(data, None, pole_spec=spec)
+            tr = track["gates"][-1]["trans"]
+            self.assertEqual(tr["pos"][1], 145)
+            np.testing.assert_allclose(-rotation(tr["rot"])[:, 0], [0, 0, 1], atol=.002)
+
+    def test_native_pole_invalid_rules(self):
+        for change in (dict(side="right"), dict(pole="missing"), dict(height_m=[0, 3.3])):
+            spec = v.read(EX / "native-poles.json")
+            spec["passes"]["Turn"].update(change)
+            with self.assertRaises(ValueError):
+                v.placed(v.read(EX / "course.json"), None, pole_spec=spec)
 
     def test_insert_and_collision(self):
         a = self.a

@@ -91,7 +91,39 @@ def placement(data, path):
     return data, path
 
 
-def placed(data, path, laps=None):
+def native_poles(track, scene, spec, path, radius):
+    """Encode selected upright timing proxies as experimental stock pole gates."""
+    from layout import part
+    from venue_review import extent, review
+
+    require(isinstance(spec, dict) and isinstance(spec.get("passes"), dict),
+            "native poles need a passes object")
+    rules = spec["passes"]
+    require(all(isinstance(r, dict) for r in rules.values()), "invalid pass rule")
+    poles = {k: r for k, r in rules.items() if "pole" in r}
+    require(poles, "no pole rules selected")
+    review(scene, {"passes": poles}, path, radius)
+    result = []
+    for gate, face, row in zip(track["gates"], scene["faces"],
+                               scene["report"]["timing_checks"], strict=True):
+        name = face["id"]
+        if name not in poles:
+            continue
+        require(not gate["start"] and not gate["finish"], "cannot replace lap timing")
+        require(row["status"] == "covered", f"{name}: check pole proxy {row['issues']}")
+        rule = poles[name]
+        box = next(b for b in scene["boxes"] if b["id"] == rule["pole"])
+        base = np.array(box["center"]) - UP * extent(box, UP)
+        # Inferred from stock tracks: local -X points from the pole to the pass side.
+        towards = vec(face["right"]) * (1 if rule["side"] == "right" else -1)
+        x, y, z = axes(towards, UP).T
+        gate.update(part(2231, base, np.column_stack((-z, -x, y)), [100]*3))
+        result.append(dict(id=name, gate=gate["gate"], pole=rule["pole"],
+                           side=rule["side"], transform=gate["trans"]))
+    return result
+
+
+def placed(data, path, laps=None, pole_spec=None):
     data, path = placement(data, path)
     track, scene = generate(data, path, laps)
     require(
@@ -100,6 +132,10 @@ def placed(data, path, laps=None):
         "(or use course.py draft --kind arch), or add blocks, flags or beams.",
     )
     require(scene["report"]["status"] != "review", str(scene["report"]["warnings"][:5]))
+    if pole_spec is not None:
+        scene["report"]["native_poles"] = native_poles(
+            track, scene, pole_spec, path, data.get("radius_m", 0.15)
+        )
     return track, scene["report"]
 
 
@@ -129,12 +165,13 @@ def catalog(folder, ids):
             i: (name, str(gate).lower())
             for i, name, gate in db.execute("SELECT id,name,gate FROM trackprefabs")
         }
+        expected = {**CATALOG, 2231: "DefaultInvisibleFlagPole"}
         for i in ids:
             name, g = parts.get(i, ("", ""))
             require(
-                i in CATALOG
-                and name.lower() == CATALOG[i].lower()
-                and g in (("true", "1") if i == 88 else ("false", "0")),
+                i in expected
+                and name.lower() == expected[i].lower()
+                and g in (("true", "1") if i in (88, 2231) else ("false", "0")),
                 f"Incompatible part {i}: {name}",
             )
     return {i: parts[i][0] for i in sorted(ids)}
@@ -225,7 +262,10 @@ def insert(file, name, blob, backup):
 
 def execute(a):
     folder = a.profile.resolve()
+    spec = read(a.native_poles) if a.native_poles else None
+    require(not a.native_poles or isinstance(spec, dict), "invalid pole JSON")
     if a.action == "catalog":
+        require(spec is None, "--native-poles needs check, install or verify")
         return catalog(folder, CATALOG)
     require(
         a.project
@@ -236,7 +276,7 @@ def execute(a):
     path, synthetic = read_flight(a.path) if a.path else (None, False)
     require(a.laps is None or a.path, "--laps needs --path")
     track, report = placed(
-        resolve(read(a.project), read(a.points) if a.points else None), path, a.laps
+        resolve(read(a.project), read(a.points) if a.points else None), path, a.laps, spec
     )
     blob = json.dumps(track, separators=(",", ":"), allow_nan=False)
     used = {p["prefab"] for group in track.values() for p in group}
@@ -254,6 +294,9 @@ def execute(a):
         synthetic=synthetic,
         sha256=digest(blob),
     )
+    if spec is not None:
+        summary.update(native_poles=report["native_poles"],
+                       screening_scope="rectangular proxies only; test stock poles in game")
     if a.action == "verify":
         require(
             old and old[1] == SCENE and old[3:] == (0, 0) and isinstance(old[2], str),
@@ -298,6 +341,8 @@ def main():
     p.add_argument("--points", type=Path)
     p.add_argument("--path", type=Path)
     p.add_argument("--name")
+    p.add_argument("--native-poles", type=Path, metavar="REVIEW_JSON",
+                   help="experimental: replace reviewed pole passes with stock 2231")
     p.add_argument("--confirm")
     p.add_argument("--out", type=Path)
     p.add_argument(

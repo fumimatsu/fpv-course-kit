@@ -180,6 +180,39 @@ python course.py build examples/course.json --path examples/flight.csv --review 
 
 `report.json` の `timing_checks` は飛行記録なしでも出ます。デモで検査できるのは5面のうち **Under** と **Turn** の2面です。`unchecked` は基準形状やルールがなく未検査の面です。面積の比較に梁の太さや機体半径は含みません。`--veloci-placement` は登録時と同じ座標変換をローカルで試すオプションです。ゲームのDBや判定面は書き換えません。[検査ルールと上越えの設定例](docs/format.md#6-venue-review)
 
+### ポール専用判定を試す（Windows・Unity 6 版）
+
+**main ブランチの実験機能です。公開済みの v0.1.0 ZIP には含まれません。** スラロームや折り返しで、支柱の指定側を回る判定を試せます。見た目の支柱と通過順はそのままです。
+
+| 比較項目 | 従来の矩形判定（既定） | ポール専用判定（`--native-poles`） |
+|---|---|---|
+| ゲーム内の部品 | `DefaultSquare`（88） | `DefaultInvisibleFlagPole`（2231） |
+| 配置 | 計時面の下辺中央を基準に、指定した幅と高さの矩形を置く | 直立した支柱の下端に置き、通過側に合わせて向きを決める |
+| 選び方 | 通過させる幅や高さを明示したいとき | 支柱を回る動きをゲーム標準のポール判定で試したいとき |
+| Web での確認 | 矩形と必要範囲の重なりを表示 | 同じ矩形で事前検査。専用部品の反応距離・高さはゲームで確認 |
+
+**例として、付属コースの `Turn` だけを置き換えます。** [設定ファイル](examples/native-poles.json) の `passes` のキーは計時面の ID、`pole` は支柱の ID です。`side` は進行方向から見て機体が通る側です。
+
+```json
+{
+  "passes": {
+    "Turn": {"pole":"Flag","side":"left","range_m":[0.15,3.15],"height_m":[0,3.0]}
+  }
+}
+```
+
+この例では支柱の左側、軸から 0.15〜3.15 m、根元から高さ 0〜3.0 m を従来の矩形が覆うか検査します。**この数値は専用部品の有効範囲を設定しません。** 上のデモで要求した高さ 3.30 m のままでは 30 cm 不足して変換が止まります。実コースでその高さが必要なら、先に計時面を広げてください。
+
+VelociDrone を終了し、まず読み取り専用の `check` で出力の `native_poles` に対象と通過側が正しく並ぶか確認します。
+
+```sh
+python veloci.py check examples/course.json --path examples/flight.csv --native-poles examples/native-poles.json --name FPVKit_PoleTest
+```
+
+- 指定ファイルで `pole` を持つ面がすべて対象です。置き換えたい面だけを書きます。上越え判定や、オプションを省いたコースは従来どおりです。
+- [登録手順](docs/veloci.md) に沿って新しい名前とバックアップ先を指定し、`install` と `verify` にも同じ `--native-poles examples/native-poles.json` を付けます。
+- 試走では通常の高さで順番が進むか、支柱の上端より高いラインでも反応するか、逆側や折り返しの帰路で誤反応しないかを矩形版と比べます。ゲーム内の反応範囲と左右の解釈は試走で確認してください。
+
 ### 3DGSから室内装飾を作る / Indoor reconstruction
 
 水平・縮尺を合わせた色付きPLYを使います。初めに [座標と縮尺](docs/existing.md) を確認してください。下の範囲は例です。床を Y ≈ 0 m とし、壁に軸を合わせてから X最小・Z最小・X最大・Z最大をメートルで指定します。

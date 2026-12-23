@@ -76,3 +76,16 @@ Remove only the new track in the game. If recovery is needed, close the game and
 ### AIへの依頼例
 
 > private/ の360度映像とDVRから、通過順と向きの根拠を示してコースを作って。上下ゲートと旗の回り込みを重点的に確認し、計時面と外観を分けて組んでください。プレビューと veloci.py check まで進め、未確定箇所とゲーム内での試走項目を報告してください。登録は確認後に新規名で1件だけ、公開はしないでください。
+
+### ポール専用判定の試験（Windows / BlankCanvas）
+
+通常は矩形です。次のように `--native-poles` で検査ルールを明示した場合だけ、passes に pole がある面を DefaultInvisibleFlagPole（2231）に置換します。まずゲームを終了し、読み取り専用の検査で対象を確認します。
+
+```sh
+python veloci.py check examples/course.json --path examples/flight.csv --native-poles examples/native-poles.json --name FPVKit_PoleTest
+```
+
+- install と verify でも同じ引数を使います。新規名・バックアップ・模擬経路の扱いは通常の登録手順に従います。
+- 直立した柱の下端を基準とし、通過側へローカル −X を向けます。倍率は既存コースの保存例に合わせて各軸100倍です。向きとゲーム内の有効範囲は試走で確認してください。
+- range_m と height_m は検査用の矩形を照合する値です。専用部品にこの制限は書き込まれません。Web表示と screening は矩形での事前検査です。逆側、上端、帰路、連続するポールの順序を実際に確認してください。
+- 周回計測面、指定範囲が不足した矩形、柱が特定できない指定は拒否します。bars の上越え判定や装飾は変更しません。検査項目は [入力仕様](format.md) を参照してください。
