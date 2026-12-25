@@ -9,12 +9,12 @@
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\fpv-course-kit-v0.2.0.zip -Algorithm SHA256
+Get-FileHash .\fpv-course-kit-v0.3.0.zip -Algorithm SHA256
 ```
 
 ```sh
 # macOS（Linuxでは sha256sum）
-shasum -a 256 fpv-course-kit-v0.2.0.zip
+shasum -a 256 fpv-course-kit-v0.3.0.zip
 ```
 
 3. 空の作業フォルダに展開し、README.md のある `fpv-course-kit` に移動します。既存のcheckoutや仮想環境、素材は持ち込みません。隠しフォルダを含め `.agents/skills/reconstruct-fpv-course/SKILL.md` と `.claude/skills/reconstruct-fpv-course/SKILL.md`、`simulate.py` を確認します。

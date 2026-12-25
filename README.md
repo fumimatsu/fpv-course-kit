@@ -1,8 +1,8 @@
-# FPV Course Kit v0.2.0
+# FPV Course Kit v0.3.0
 
-[正式版 ZIP をダウンロード / Download v0.2.0](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.2.0/fpv-course-kit-v0.2.0.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.2.0/fpv-course-kit-v0.2.0.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+[正式版 ZIP をダウンロード / Download v0.3.0](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.3.0/fpv-course-kit-v0.3.0.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.3.0/fpv-course-kit-v0.3.0.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
 
-`fpv-course-kit-v0.2.0.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
+`fpv-course-kit-v0.3.0.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
 
 **正式版の対象**は Windows・macOS・Linux での測量、コース生成、飛行軌跡の検査、3Dプレビューです。学習済みPLYまたは360度映像からの復元を推奨します。実寸と通過順は現地の資料で確認してください。
 
@@ -245,7 +245,7 @@ python veloci.py check examples/micro-course.json --path examples/flight.csv --m
 
 [登録・照合](docs/veloci.md) の `install` と `verify` にも同じ `--micro-parts` を渡します。置換対象は frame の枠、plane と同じ ID の全 beams・blocks、指定した旗と発進台です。無関係な装飾には別 ID を付けます。既定では透明な判定面の寸法・順番を維持します。丸枠の四隅、台の高さ、リセット後の視界、実際の判定はゲーム内で確認してください。Web は近似形状を表示します。
 
-#### 4. 標準ゲート自身で計測し、実測した開口に合わせる（開発版）
+#### 4. 標準ゲート自身で計測し、実測した開口に合わせる（v0.3.0）
 
 コースの `opening` に、枠の内側を中央で測った「幅・高さ」をメートルで入力します。丸なら両方に同じ直径を入れます。次に [部品指定 JSON](examples/micro-native.json) で、通過 ID ごとに倍率と計測方法を指定します。
 
@@ -384,7 +384,7 @@ python course.py build build/hall/course.json --path examples/flight.csv --revie
 
 ## English quick start
 
-Download the [v0.2.0 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.2.0/fpv-course-kit-v0.2.0.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
+Download the [v0.3.0 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.3.0/fpv-course-kit-v0.3.0.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
 
 Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
 
@@ -432,7 +432,7 @@ For indoor PLY scans and stock scenery, see [indoor reconstruction](docs/indoor-
 
 ## Status & license
 
-**v0.2.0 is a stable minor release.** Use `--entry-count` when drafting to separate launch-only passes from lap timing. For mandatory outside turns, insert a timing plane on the required side of the pole. The Windows adapter supports stock Micro parts via `--micro-parts` and experimental pole timing via `--native-poles`. Rectangular timing remains the default and is used for preview checks. It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
+**v0.3.0 is a stable minor release.** Select native timing and automatic opening fit per Micro gate with [micro-native.json](examples/micro-native.json). Use `--entry-count` when drafting to separate launch-only passes from lap timing. For mandatory outside turns, insert a timing plane on the required side of the pole. The Windows adapter supports stock Micro parts via `--micro-parts` and experimental pole timing via `--native-poles`. Rectangular timing remains the default and is used for preview checks. It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
 
 The optional [local VelociDrone installer](docs/veloci.md) is unofficial and Windows-only. Pilots flew Skyloop and Skyloop Flags on the Windows Unity 6 build (6000.3.26f1). In-game timing on the wrong side of a flag or outside its range remains unverified.
 
