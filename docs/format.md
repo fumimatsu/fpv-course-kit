@@ -98,3 +98,17 @@ Open **正面図** in the offline preview or append `#timing` to its URL (e.g. `
 ### 専用ポールへの変換
 
 [専用ポールの例](../examples/native-poles.json) は passes の pole、side、range_m、height_m を使います。side は進行方向から見た通過側です。試験オプションの対象は pole 規則を持つ全ての面です。必要なものだけを別ファイルにまとめてください。[登録前の確認](veloci.md#ポール専用判定の試験windows--blankcanvas)
+
+## Micro 部品の指定（任意）
+
+[例](../examples/micro-parts.json) のように別 JSON で指定し、[VelociDrone への変換](veloci.md)で使います。指定していない部品は保持します。
+
+- `grid` は `MicroStartGrid`。位置と向きは start、倍率は start.grid_scale（Micro の例は 0.40、省略時は 1）。
+- `gates` はゲート ID ごとに part と一様倍率 scale を指定します。`BetaFPVCircle` は外径約79 cm・内径約47 cm、`WhoopDecalGate` は外幅約61 cm・内幅約46 cm（いずれも等倍）。開口中心を center に合わせます。frame の枠、または plane と同じ ID の全 beams・blocks を置換するため、別の装飾にはその ID を使わないでください。
+- `flags` は実体の旗 ID ごとに指定します。例は `{"flags":{"F":{"part":"BetaFPVFlag","scale":1.0}}}`。高さ約1.37 m、base に竿を立て、toward に布を向けます。
+
+### 発進と計測の分離
+
+図の点線など、計測前だけ通る経路を最初に確認します。例は [course.json](../examples/course.json) の Entry → A です。通過順に並べたレビュー済み入力で `python course.py draft reviewed-passes.json --entry-count 1 --kind arch --out draft` とすると、先頭1面は初回専用の透明な plane、次の A が計測開始・終了になります。発進台と向きは仮置きです。必要な面が入力にない場合は gates の先頭に追加し entry_count に含めます。旗の指定側だけを覆うように中心・法線・幅・高さを決め、周回用と独立して定義します。発進からの通過検査では、最初の計測開始後の発進専用面、計測前に発進専用面と同時に正方向通過した最終周回面を inactive_crossings に分けます。ゲーム内の判定は別途確認してください。
+
+build の report.launch と Web で初回専用面と計測面を確認します。初回専用面がなく発進方向が計測方向に対して直角・逆向き、または発進点が計測面上か通過後の側なら注意を表示します。これは参考表示で全ショートカットの検出はできません。発進から2周する経路を --laps 2 で検査し、専用面が1回、計測面が3回あることと、専用面を省く経路が不合格になることを確認します。

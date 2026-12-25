@@ -1,0 +1,4 @@
+{
+  "grid": "MicroStartGrid",
+  "gates": {"Under": {"part": "WhoopDecalGate", "scale": 2.6}}
+}

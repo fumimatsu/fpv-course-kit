@@ -1,0 +1,19 @@
+{
+  "grid": "MicroStartGrid",
+  "gates": {
+    "A": {
+      "part": "BetaFPVCircle",
+      "scale": 1
+    },
+    "Under": {
+      "part": "WhoopDecalGate",
+      "scale": 1
+    }
+  },
+  "flags": {
+    "Banner": {
+      "part": "BetaFPVFlag",
+      "scale": 1
+    }
+  }
+}

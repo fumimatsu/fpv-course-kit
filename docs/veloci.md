@@ -89,3 +89,11 @@ python veloci.py check examples/course.json --path examples/flight.csv --native-
 - 直立した柱の下端を基準とし、通過側へローカル −X を向けます。倍率は既存コースの保存例に合わせて各軸100倍です。向きとゲーム内の有効範囲は試走で確認してください。
 - range_m と height_m は検査用の矩形を照合する値です。専用部品にこの制限は書き込まれません。Web表示と screening は矩形での事前検査です。逆側、上端、帰路、連続するポールの順序を実際に確認してください。
 - 周回計測面、指定範囲が不足した矩形、柱が特定できない指定は拒否します。bars の上越え判定や装飾は変更しません。検査項目は [入力仕様](format.md) を参照してください。
+
+## Micro 用の標準部品
+
+```sh
+python veloci.py check examples/course.json --path examples/flight.csv --micro-parts examples/micro-parts.json --name FPVKit_MicroTest
+```
+
+[部品指定](format.md)は check・install・verify で同じものを渡します。使う部品だけ ID・名称・種類を照合します。発進台以外は barriers に配置し、既存の計時面・通過順を維持します。Web 表示と接触検査は元の近似形状を使います。標準部品のメッシュと発進位置はゲームで確認してください。例は置換の書式確認用で、元の大きな判定面を自動で縮める機能はありません。
