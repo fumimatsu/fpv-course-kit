@@ -33,7 +33,7 @@ def path_csv(file):
     return read_flight(file)[0]
 
 
-def audit(faces, boxes, path, expected, radius, max_gap):
+def audit(faces, boxes, path, expected, radius, max_gap, entry=0):
     require(radius >= 0 and max_gap > 0, "bad radius or time gap")
     times = path[:, 0]
     pos = path[:, 1:]
@@ -68,6 +68,20 @@ def audit(faces, boxes, path, expected, radius, max_gap):
                 )
             )
     events.sort(key=lambda e: e["t"])
+    # A launch-only plane can share the finish approach with a lap gate.
+    ignored = []
+    if entry:
+        start_id = faces[entry]["id"]
+        first = next((e["t"] for e in events if e["id"] == start_id and e["forward"]), None)
+        if first is not None:
+            launch = {f["id"] for f in faces[:entry]}
+            hits = {e["t"] for e in events if e["id"] in launch and e["forward"] and e["t"] < first}
+            kept = []
+            for e in events:
+                inactive = e["id"] in launch and e["t"] > first
+                shared = e["id"] == faces[-1]["id"] and e["forward"] and e["t"] in hits
+                (ignored if inactive or shared else kept).append(e)
+            events = kept
     if [e["id"] for e in events] != expected:
         warnings.append("crossing order or count")
     for e in events:
@@ -98,6 +112,7 @@ def audit(faces, boxes, path, expected, radius, max_gap):
         status="review" if warnings else "pass",
         expected=expected,
         events=events,
+        inactive_crossings=ignored,
         warnings=warnings,
         radius_m=radius,
         max_gap_s=max_gap,
@@ -186,6 +201,7 @@ def generate(data, path=None, laps=None):
             expected,
             number(data.get("radius_m", 0.15)),
             number(data.get("max_gap_s", 0.25)),
+            entry=entry if expected[:entry+1] == names[:entry+1] else 0,
         )
         found = matching_laps(report["events"], names, entry)
         if found and "crossing order or count" in report["warnings"]:
@@ -210,6 +226,14 @@ def generate(data, path=None, laps=None):
                         "time_s": round(end - event["t"], 6),
                     }
                 )
+    # Advisory only: launch geometry cannot determine the race organiser's rules.
+    timing = faces[entry]
+    direction = vec(data["start"]["forward"])
+    delta = np.array(timing["center"]) - vec(data["start"]["position"])
+    review_entry = not entry and (np.dot(direction, timing["normal"]) <= 0
+                                  or np.dot(delta, timing["normal"]) <= 0)
+    report["launch"] = dict(entry_only=names[:entry], timing=names[entry],
+                            review_approach=bool(review_entry))
     report["timing_checks"] = inspect_planes(data, faces, boxes)
     scene = dict(
         faces=faces,
@@ -221,7 +245,7 @@ def generate(data, path=None, laps=None):
     return track, scene
 
 
-def draft_course(data, default_opening=None, kind=None):
+def draft_course(data, default_opening=None, kind=None, entry_count=0):
     """Build an editable course.json draft from reviewed-gates.json or reviewed-passes.json."""
     require(isinstance(data, dict), "expected a JSON object")
     if "gates" in data:
@@ -297,6 +321,13 @@ def draft_course(data, default_opening=None, kind=None):
             entry["kind"] = kind
         gates.append(entry)
 
+    require(type(entry_count) is int and 0 <= entry_count <= len(gates) - 2,
+            "entry_count must leave at least two lap gates")
+    for gate in gates[:entry_count]:
+        gate["kind"] = "plane"
+    notes.append(f"- 初回専用 {entry_count} 面（plane）。計測開始は {gates[entry_count]['id']}。"
+                 "コース図の発進経路と旗の通過側を確認。必要なら gates の先頭に専用面を追加し、"
+                 "entry_count を設定。周回用の旗判定とは分けてください。")
     first = gates[0]
     horiz = np.array([first["normal"][0], 0.0, first["normal"][2]], dtype=float)
     if np.linalg.norm(horiz) < 1e-6:
@@ -349,6 +380,7 @@ def draft_course(data, default_opening=None, kind=None):
         },
         "gates": gates,
     }
+    project["entry_count"] = entry_count
     return project, "\n".join(notes)
 
 
@@ -400,8 +432,10 @@ def main(argv=None):
     parser.add_argument("--veloci-placement", action="store_true",
                         help="preview BlankCanvas placement offline (build only)")
     parser.add_argument("--review", type=Path, help="optional pass and decor rules JSON for build")
+    parser.add_argument("--entry-count", type=int, help="draft: first N reviewed passes are launch-only planes")
     args = parser.parse_args(argv)
     try:
+        require(args.entry_count is None or args.command == "draft", "--entry-count needs draft")
         require(not args.review or args.command == "build", "review needs build")
         require(not args.veloci_placement or args.command == "build", "placement needs build")
         data = json.loads(args.project.read_text(encoding="utf-8-sig"))
@@ -424,7 +458,7 @@ def main(argv=None):
                 args.path is None and args.points is None,
                 "--points and --path apply to build only",
             )
-            draft, note_text = draft_course(data, args.opening, args.kind)
+            draft, note_text = draft_course(data, args.opening, args.kind, args.entry_count or 0)
             files = {
                 "course.json": encode(draft),
                 "draft-notes.md": note_text,
@@ -452,6 +486,10 @@ def main(argv=None):
                 for group in scene["report"]["decor"]:
                     print("Decor", group["name"], group["status"], group.get("part", ""),
                           round(group.get("clearance_m", 0), 3) if "part" in group else "")
+            launch = scene["report"]["launch"]
+            print("Entry only:", launch["entry_only"], "Timing:", launch["timing"])
+            if launch["review_approach"]:
+                print("発進方向と計測面の関係を確認。初回専用の判定が必要なら entry_count を設定してください。")
             checks = scene["report"]["timing_checks"]
             print("Timing coverage:", sum(c["status"] != "unchecked" for c in checks),
                   "/", len(checks), "checked")

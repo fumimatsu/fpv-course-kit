@@ -2,6 +2,13 @@
 
 [配布済みのZIP](https://github.com/fumimatsu/fpv-course-kit/releases) と開発中の変更を分けて記載します。ZIPを使う場合は同梱のREADMEを参照してください。
 
+## [v0.2.0](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.2.0) — 2026-12-25
+
+- Windows 用の `--micro-parts` で丸・四角ゲート、旗、発進台に標準部品を指定できます。Web の検査は置換前の近似形状です。
+- 下書きの `--entry-count` と Web の発進専用・計測開始表示を追加。発進と周回で重なる判定を検査時に分離します。
+- [Micro の例](examples/micro-course.json) と [部品指定](examples/micro-stock.json) を追加。外側の矩形通過を必須にする設定と、従来のポール専用判定との違いを README に記載しました。
+- Windows の Unity 6 版でコース登録と Hummingbird RS での読み込みを確認しました。ゲーム内での全判定の検証は未完了です。
+
 ## [v0.1.1](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.1.1) — 2026-12-23
 
 Windows 版 VelociDrone のスラロームや折り返しで、標準のポール専用判定を選べるようになりました。従来の矩形判定が既定です。

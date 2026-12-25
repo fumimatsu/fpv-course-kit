@@ -16,6 +16,7 @@ import numpy as np
 
 from course import generate, read_flight, resolve
 from layout import COLORS, POLY, UP
+from micro import MICRO, apply_micro
 from survey import axes, friendly_error, require, vec
 
 PROFILE = Path.home() / "AppData/LocalLow/velocidrone/velocidrone"
@@ -123,7 +124,7 @@ def native_poles(track, scene, spec, path, radius):
     return result
 
 
-def placed(data, path, laps=None, pole_spec=None):
+def placed(data, path, laps=None, pole_spec=None, micro_spec=None):
     data, path = placement(data, path)
     track, scene = generate(data, path, laps)
     require(
@@ -136,6 +137,8 @@ def placed(data, path, laps=None, pole_spec=None):
         scene["report"]["native_poles"] = native_poles(
             track, scene, pole_spec, path, data.get("radius_m", 0.15)
         )
+    if micro_spec is not None:
+        scene["report"]["micro"] = apply_micro(track, scene, data, micro_spec)
     return track, scene["report"]
 
 
@@ -165,13 +168,13 @@ def catalog(folder, ids):
             i: (name, str(gate).lower())
             for i, name, gate in db.execute("SELECT id,name,gate FROM trackprefabs")
         }
-        expected = {**CATALOG, 2231: "DefaultInvisibleFlagPole"}
+        expected = {**CATALOG, **MICRO, 2231: "DefaultInvisibleFlagPole"}
         for i in ids:
             name, g = parts.get(i, ("", ""))
             require(
                 i in expected
                 and name.lower() == expected[i].lower()
-                and g in (("true", "1") if i in (88, 2231) else ("false", "0")),
+                and g in (("true", "1") if i in (88, 2231, 771, 773, 3413) else ("false", "0")),
                 f"Incompatible part {i}: {name}",
             )
     return {i: parts[i][0] for i in sorted(ids)}
@@ -264,7 +267,10 @@ def execute(a):
     folder = a.profile.resolve()
     spec = read(a.native_poles) if a.native_poles else None
     require(not a.native_poles or isinstance(spec, dict), "invalid pole JSON")
+    micro = read(a.micro_parts) if getattr(a, "micro_parts", None) else None
+    require(not getattr(a, "micro_parts", None) or isinstance(micro, dict), "invalid Micro JSON")
     if a.action == "catalog":
+        require(micro is None, "--micro-parts needs check, install or verify")
         require(spec is None, "--native-poles needs check, install or verify")
         return catalog(folder, CATALOG)
     require(
@@ -276,7 +282,7 @@ def execute(a):
     path, synthetic = read_flight(a.path) if a.path else (None, False)
     require(a.laps is None or a.path, "--laps needs --path")
     track, report = placed(
-        resolve(read(a.project), read(a.points) if a.points else None), path, a.laps, spec
+        resolve(read(a.project), read(a.points) if a.points else None), path, a.laps, spec, micro
     )
     blob = json.dumps(track, separators=(",", ":"), allow_nan=False)
     used = {p["prefab"] for group in track.values() for p in group}
@@ -290,6 +296,7 @@ def execute(a):
         scene="BlankCanvas",
         parts=len(track["barriers"]),
         gates=len(track["gates"]),
+        launch=report["launch"],
         screening=report["status"],
         synthetic=synthetic,
         sha256=digest(blob),
@@ -297,6 +304,8 @@ def execute(a):
     if spec is not None:
         summary.update(native_poles=report["native_poles"],
                        screening_scope="rectangular proxies only; test stock poles in game")
+    if micro is not None:
+        summary.update(micro=report["micro"], screening_scope="proxy geometry only; test stock parts in game")
     if a.action == "verify":
         require(
             old and old[1] == SCENE and old[3:] == (0, 0) and isinstance(old[2], str),
@@ -341,6 +350,8 @@ def main():
     p.add_argument("--points", type=Path)
     p.add_argument("--path", type=Path)
     p.add_argument("--name")
+    p.add_argument("--micro-parts", type=Path, metavar="JSON",
+                   help="replace selected visual proxies and grid with stock Micro parts")
     p.add_argument("--native-poles", type=Path, metavar="REVIEW_JSON",
                    help="experimental: replace reviewed pole passes with stock 2231")
     p.add_argument("--confirm")

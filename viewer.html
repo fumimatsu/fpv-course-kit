@@ -29,6 +29,7 @@ main{grid-template-columns:minmax(0,1fr) 330px}canvas{min-width:0}
 <header><strong>FPV Course Kit</strong><nav><button id="orbit">Orbit</button><button id="top">Top</button><button id="side">Side</button><button id="roof" hidden>天井を表示</button><button id="labels" aria-pressed="true">Labels</button></nav></header>
 <main><canvas aria-label="Course inspection. Drag to rotate and scroll to zoom."></canvas>
 <aside><div id="source" hidden>Synthetic flight / 模擬飛行</div><div id="status"></div><div id="lap"></div>
+<div id="launch"></div>
 <section id="timing"><b>通過判定 / Timing</b>
 <p id="count"></p><select aria-label="判定面を選択" id="pick"></select>
 <nav><button id="prev">←</button><button id="next">→</button><button id="front">正面図</button><button id="issues">次の要確認</button></nav>
@@ -83,6 +84,9 @@ let yaw=-.55,pitch=.52,zoom=1,show=true,drag=null,playing=false,last=0;
 const start=path.length?path[0][0]:0,end=path.length?path.at(-1)[0]:0;
 slider.min=start;slider.max=end;slider.value=start;slider.disabled=el('play').disabled=!path.length;
 el('source').hidden=!report.synthetic;
+const launchInfo=report.launch;
+el('launch').textContent='発進専用：'+(launchInfo.entry_only.join(' → ')||'なし')+'　計測開始：'+launchInfo.timing+
+ (launchInfo.review_approach?'　発進経路を確認してください（初回専用の判定なし）':'');
 el('status').className=report.status;el('status').textContent='Route check · '+report.status.toUpperCase();
 el('warnings').textContent=report.warnings.join(' / ');el('route').textContent=report.expected.join(' → ');
 for(const e of report.events){

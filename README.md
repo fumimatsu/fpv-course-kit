@@ -1,8 +1,8 @@
-# FPV Course Kit v0.1.1
+# FPV Course Kit v0.2.0
 
-[正式版 ZIP をダウンロード / Download v0.1.1](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.1/fpv-course-kit-v0.1.1.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.1/fpv-course-kit-v0.1.1.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
+[正式版 ZIP をダウンロード / Download v0.2.0](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.2.0/fpv-course-kit-v0.2.0.zip) · [SHA-256](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.2.0/fpv-course-kit-v0.2.0.zip.sha256) · [変更履歴](CHANGELOG.md) · [Codex Skill](.agents/skills/reconstruct-fpv-course/SKILL.md)
 
-`fpv-course-kit-v0.1.1.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
+`fpv-course-kit-v0.2.0.zip` を展開し、`fpv-course-kit` フォルダ内の README に沿って進めてください。まずは `examples/demo.html` をブラウザで開くだけで、上下段の通過と周回を確認できます。[新規導入とハッシュの確認](docs/fresh-install.md) · [配布担当者向け手順](docs/releases.md)
 
 **正式版の対象**は Windows・macOS・Linux での測量、コース生成、飛行軌跡の検査、3Dプレビューです。学習済みPLYまたは360度映像からの復元を推奨します。実寸と通過順は現地の資料で確認してください。
 
@@ -180,6 +180,70 @@ python course.py build examples/course.json --path examples/flight.csv --review 
 
 `report.json` の `timing_checks` は飛行記録なしでも出ます。デモで検査できるのは5面のうち **Under** と **Turn** の2面です。`unchecked` は基準形状やルールがなく未検査の面です。面積の比較に梁の太さや機体半径は含みません。`--veloci-placement` は登録時と同じ座標変換をローカルで試すオプションです。ゲームのDBや判定面は書き換えません。[検査ルールと上越えの設定例](docs/format.md#6-venue-review)
 
+### Micro 部品と発進・外回りの設定
+
+[架空コース](examples/micro-course.json) では、発進後に **Entry → A（計測開始）→ Over → Under → Turn（ポールの外側）→ A** の順で飛びます。2周目は Over から繰り返します。次の順で設定すると、出口から内側に切り込むショートカットも検査できます。
+
+#### 1. 初回だけ通る面を先に決める
+
+コース図で発進台と計測ゲートを区別し、初回だけ回る旗の指定側に透明な面を置きます。[設定例](examples/micro-course.json) では `gates` の先頭が Entry、2番目が A で、ルート直下の `entry_count` は `1` です。Entry だけに `lap1only` が付き、A が周回の始点・終点になります。初回専用面がなければ 0 です。
+
+レビュー済みの通過順から作るときは、先頭に発進用の通過点を含めて次を実行します。
+
+```sh
+python course.py draft reviewed-passes.json --entry-count 1 --kind frame --out build/draft-micro
+```
+
+先頭の1面は透明な `plane` になります。発進台は仮配置なので `start.position` と `start.forward` を実際の位置・向きに直します。発進時に旗のすぐ横も有効にするには、旗寄りの端から壁側まで面を広げます。周回用と重なる場合は [発進と計測の分離](docs/format.md#発進と計測の分離) も確認してください。
+
+#### 2. ゲートの外側を必須にする
+
+上段と下段だけを並べると、ポールの内側を通っても次へ進めます。外回りが必要な場合は、**上段 → 外側の透明面 → 下段** のように `gates` に1面挟みます。下段から上段へ戻る場合も同様です。その場で上下を折り返すだけなら追加しません。
+
+例の Turn は支柱 Flag（X=3.35、Z=5）の外側に置いた矩形です。機体が面を横切る向きが `normal`、`opening` は幅と高さの全長（m）です。
+
+```json
+{"id":"Turn","kind":"plane","center":[5,1.5,5],"normal":[0,0,-1],"opening":[3,3]}
+```
+
+進行方向 −Z から見た左側（+X）を通ります。判定は X=3.50〜6.50 m、床上 0〜3 m です。[検査ルール](examples/native-poles.json) の `side` は進行方向基準、`range_m` は支柱軸からの距離、`height_m` は根元からの高さです。別の通路まで覆わないようにします。
+
+```sh
+python course.py build examples/micro-course.json --path examples/flight.csv --review examples/native-poles.json --out build/micro
+```
+
+`build/micro/index.html` で発進専用 Entry、計測開始 A、Turn の範囲を確認します。例では A・Under・Turn の3面が `covered`、Entry・Over は輪郭検査の対象外です。実コースでは正規の2周と外側を省いた経路を別々に検査し、後者で通過順の警告が出ることを確認してください。**検査用 JSON だけでは面は増えません。** 標準のポール専用部品に変換する場合は次節の `--native-poles` を使います。
+
+#### 3. 標準の Micro 部品を割り当てる（Windows）
+
+[部品指定 JSON](examples/micro-stock.json) のキーをコース内の ID に合わせます。下記は等倍での概寸です。
+
+| 対象 | 標準部品 | 配置の基準 |
+|---|---|---|
+| 丸ゲート A | BetaFPVCircle | 外径79 cm、内径47 cm。開口中心 |
+| 四角ゲート Under | WhoopDecalGate | 外幅61 cm、内幅46 cm。開口中心 |
+| 旗 Banner | BetaFPVFlag | 高さ1.37 m。竿の根元と布の向き |
+| 発進台 | MicroStartGrid | `start.grid_scale`、例では0.40倍 |
+
+```json
+{
+  "grid": "MicroStartGrid",
+  "gates": {
+    "A": {"part":"BetaFPVCircle","scale":1},
+    "Under": {"part":"WhoopDecalGate","scale":1}
+  },
+  "flags": {"Banner":{"part":"BetaFPVFlag","scale":1}}
+}
+```
+
+ゲームを終了して、まず読み取り専用の検査を行います。
+
+```sh
+python veloci.py check examples/micro-course.json --path examples/flight.csv --micro-parts examples/micro-stock.json --name FPVKit_MicroDemo
+```
+
+[登録・照合](docs/veloci.md) の `install` と `verify` にも同じ `--micro-parts` を渡します。置換対象は frame の枠、plane と同じ ID の全 beams・blocks、指定した旗と発進台です。無関係な装飾には別 ID を付けます。透明な判定面は元の寸法・順番を維持します。丸枠の四隅、台の高さ、リセット後の視界、実際の判定はゲーム内で確認してください。Web は近似形状を表示します。
+
 ### ポール専用判定を試す（Windows・Unity 6 版）
 
 **v0.1.1 で追加した実験機能です。** スラロームや折り返しで、支柱の指定側を回る判定を試せます。見た目の支柱と通過順はそのままです。
@@ -294,7 +358,7 @@ python course.py build build/hall/course.json --path examples/flight.csv --revie
 
 ## English quick start
 
-Download the [v0.1.1 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.1.1/fpv-course-kit-v0.1.1.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
+Download the [v0.2.0 release ZIP](https://github.com/fumimatsu/fpv-course-kit/releases/download/v0.2.0/fpv-course-kit-v0.2.0.zip), [verify its SHA-256](docs/fresh-install.md) and extract it. Open `examples/demo.html` in a desktop browser to try the demo before installing Python. Follow the README inside the extracted `fpv-course-kit` folder.
 
 Open this folder in Codex and ask **“Use $reconstruct-fpv-course to run the example and check the direction of the lower gate. Then inventory my local survey in private/.”** The CLI also works independently with any agent or terminal.
 
@@ -342,7 +406,7 @@ For indoor PLY scans and stock scenery, see [indoor reconstruction](docs/indoor-
 
 ## Status & license
 
-**v0.1.1 is a stable patch release.** The unofficial Windows adapter adds experimental `--native-poles` support for slalom and turn poles. Rectangular timing remains the default and is used for preview checks. It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
+**v0.2.0 is a stable minor release.** Use `--entry-count` when drafting to separate launch-only passes from lap timing. For mandatory outside turns, insert a timing plane on the required side of the pole. The Windows adapter supports stock Micro parts via `--micro-parts` and experimental pole timing via `--native-poles`. Rectangular timing remains the default and is used for preview checks. It covers surveying, course generation, flight path checks and 3D previews on Windows, macOS and Linux. Start with a trained PLY or 360° footage. Phone-only reconstruction, direct GoPro MAX conversion, single-fisheye input and raw DVR localization are experimental.
 
 The optional [local VelociDrone installer](docs/veloci.md) is unofficial and Windows-only. Pilots flew Skyloop and Skyloop Flags on the Windows Unity 6 build (6000.3.26f1). In-game timing on the wrong side of a flag or outside its range remains unverified.
 

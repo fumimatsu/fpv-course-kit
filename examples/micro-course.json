@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "start": {
+    "position": [
+      0,
+      0.01,
+      0
+    ],
+    "forward": [
+      0,
+      0,
+      1
+    ],
+    "grid_scale": 0.4
+  },
+  "entry_count": 1,
+  "gates": [
+    {
+      "id": "Entry",
+      "kind": "plane",
+      "center": [
+        0,
+        1,
+        2
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "opening": [
+        3,
+        2
+      ]
+    },
+    {
+      "id": "A",
+      "kind": "frame",
+      "center": [
+        0,
+        1,
+        4
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "opening": [
+        0.48,
+        0.48
+      ],
+      "color": "cyan",
+      "thickness": 0.155
+    },
+    {
+      "id": "Over",
+      "kind": "plane",
+      "center": [
+        0,
+        3.5,
+        10
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "opening": [
+        3,
+        2
+      ]
+    },
+    {
+      "id": "Under",
+      "kind": "frame",
+      "center": [
+        0,
+        1.3,
+        10
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "opening": [
+        0.46,
+        0.46
+      ],
+      "color": "orange",
+      "thickness": 0.08
+    },
+    {
+      "id": "Turn",
+      "kind": "plane",
+      "center": [
+        5,
+        1.5,
+        5
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ],
+      "opening": [
+        3,
+        3
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "Flag",
+      "center": [
+        3.35,
+        1.4,
+        5
+      ],
+      "size": [
+        0.12,
+        2.8,
+        0.35
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "color": "pink"
+    }
+  ],
+  "radius_m": 0.055,
+  "flags": [
+    {
+      "id": "Banner",
+      "base": [
+        -1.65,
+        0,
+        2
+      ],
+      "toward": [
+        -1,
+        0,
+        0
+      ],
+      "size": [
+        0.16,
+        1.37
+      ],
+      "color": "blue"
+    }
+  ]
+}
