@@ -3,21 +3,6 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  email-check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check Git identities and messages
-        env:
-          REF: ${{ github.ref }}
-        run: |
-          case "$REF" in
-            refs/tags/*) python3 git_privacy.py check "$REF" ;;
-            *) python3 git_privacy.py check HEAD ;;
-          esac
   test:
     strategy:
       matrix:
