@@ -222,6 +222,7 @@ python course.py build examples/micro-course.json --path examples/flight.csv --r
 |---|---|---|
 | 丸ゲート A | BetaFPVCircle | 外径79 cm、内径47 cm。開口中心 |
 | 四角ゲート Under | WhoopDecalGate | 外幅61 cm、内幅46 cm。開口中心 |
+| 角丸ゲート | NewBeeDroneSquare | 外寸約75.6 × 78.3 cm、中央の内寸約49.4 × 52.6 cm。開口中心 |
 | 旗 Banner | BetaFPVFlag | 高さ1.37 m。竿の根元と布の向き |
 | 発進台 | MicroStartGrid | `start.grid_scale`、例では0.40倍 |
 
@@ -242,7 +243,32 @@ python course.py build examples/micro-course.json --path examples/flight.csv --r
 python veloci.py check examples/micro-course.json --path examples/flight.csv --micro-parts examples/micro-stock.json --name FPVKit_MicroDemo
 ```
 
-[登録・照合](docs/veloci.md) の `install` と `verify` にも同じ `--micro-parts` を渡します。置換対象は frame の枠、plane と同じ ID の全 beams・blocks、指定した旗と発進台です。無関係な装飾には別 ID を付けます。透明な判定面は元の寸法・順番を維持します。丸枠の四隅、台の高さ、リセット後の視界、実際の判定はゲーム内で確認してください。Web は近似形状を表示します。
+[登録・照合](docs/veloci.md) の `install` と `verify` にも同じ `--micro-parts` を渡します。置換対象は frame の枠、plane と同じ ID の全 beams・blocks、指定した旗と発進台です。無関係な装飾には別 ID を付けます。既定では透明な判定面の寸法・順番を維持します。丸枠の四隅、台の高さ、リセット後の視界、実際の判定はゲーム内で確認してください。Web は近似形状を表示します。
+
+#### 4. 標準ゲート自身で計測し、実測した開口に合わせる（開発版）
+
+コースの `opening` に、枠の内側を中央で測った「幅・高さ」をメートルで入力します。丸なら両方に同じ直径を入れます。次に [部品指定 JSON](examples/micro-native.json) で、通過 ID ごとに倍率と計測方法を指定します。
+
+```json
+{
+  "gates": {
+    "A": {"part": "BetaFPVCircle", "fit": "opening", "timing": "native"},
+    "Under": {"part": "NewBeeDroneSquare", "fit": "opening", "timing": "native"}
+  }
+}
+```
+
+- **計測**　`"timing": "native"` で標準ゲートを直接計測に使います。同じ場所の透明判定と外観用の重複は残りません。通過順、計測開始・終了、発進直後だけの判定は維持します。省略時は従来どおり矩形判定です。上越えや外回りは別 ID のまま残せます。
+- **寸法**　`"fit": "opening"` は開口中心に合わせて横と縦を個別に拡縮し、奥行きは等倍にします。倍率を固定する場合は代わりに `"scale": 0.99` のように指定します。倍率固定でも標準判定を選べます。
+- **対象**　BetaFPVCircle（771）、NewBeeDroneSquare（777）、WhoopDecalGate（3413）。旗・発進台は前節の指定を使います。
+
+```sh
+python veloci.py check examples/micro-course.json --path examples/flight.csv --micro-parts examples/micro-native.json --name FPVKit_NativeDemo
+```
+
+`micro.native_gates` に対象 ID が並びます。`micro.frames` の `opening_m`（換算後の内寸）と `outer_m`（外寸）を確認してください。例えば角丸ゲートに `"opening": [0.66, 0.66]` を指定すると横1.34倍・縦1.25倍、内寸約66.2 × 65.8 cm、外寸約101 × 98 cmです。床や隣の枠と干渉する場合はコース側で位置を調整してください。
+
+**開口とゲーム内の通過判定は別です。** 寸法はレース用モデルから測った概算です。Web と CSV の検査は元のコース形状を使います。実際の反応範囲、角丸の隅、逆走、リセット位置はゲームで確認してください。[登録・照合手順](docs/veloci.md) でも同じ JSON を指定します。
 
 ### ポール専用判定を試す（Windows・Unity 6 版）
 

@@ -174,7 +174,7 @@ def catalog(folder, ids):
             require(
                 i in expected
                 and name.lower() == expected[i].lower()
-                and g in (("true", "1") if i in (88, 2231, 771, 773, 3413) else ("false", "0")),
+                and g in (("true", "1") if i in (88, 2231, 771, 773, 777, 3413) else ("false", "0")),
                 f"Incompatible part {i}: {name}",
             )
     return {i: parts[i][0] for i in sorted(ids)}
@@ -351,7 +351,7 @@ def main():
     p.add_argument("--path", type=Path)
     p.add_argument("--name")
     p.add_argument("--micro-parts", type=Path, metavar="JSON",
-                   help="replace selected visual proxies and grid with stock Micro parts")
+                   help="select Micro parts, opening fit and native timing per gate")
     p.add_argument("--native-poles", type=Path, metavar="REVIEW_JSON",
                    help="experimental: replace reviewed pole passes with stock 2231")
     p.add_argument("--confirm")

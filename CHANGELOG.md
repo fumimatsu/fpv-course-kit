@@ -2,6 +2,10 @@
 
 [配布済みのZIP](https://github.com/fumimatsu/fpv-course-kit/releases) と開発中の変更を分けて記載します。ZIPを使う場合は同梱のREADMEを参照してください。
 
+## 未リリース
+
+- Micro のゲートごとに標準判定と開口寸法への自動拡縮を選べます。角丸の NewBeeDroneSquare（777）にも対応しました。
+
 ## [v0.2.0](https://github.com/fumimatsu/fpv-course-kit/releases/tag/v0.2.0) — 2026-12-25
 
 - Windows 用の `--micro-parts` で丸・四角ゲート、旗、発進台に標準部品を指定できます。Web の検査は置換前の近似形状です。

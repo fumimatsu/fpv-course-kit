@@ -51,6 +51,33 @@ class TestVeloci(unittest.TestCase):
             out=self.root / "before",
         )
 
+    def test_native_micro_roundtrip(self):
+        a = self.a
+        a.project, a.path = EX / "micro-course.json", EX / "flight.csv"
+        a.micro_parts = EX / "micro-native.json"
+        with closing(v.database(a.profile / "settings.db", "rw")) as c:
+            c.executemany("INSERT INTO trackprefabs VALUES(?,?,?)",
+                          [(i, name, int(i != 756 and i != 777)) for i, name in v.MICRO.items()])
+            c.commit()
+        with self.assertRaisesRegex(ValueError, "Incompatible part 777"):
+            v.execute(a)
+        with closing(v.database(a.profile / "settings.db", "rw")) as c:
+            c.execute("UPDATE trackprefabs SET gate=1 WHERE id=777")
+            c.commit()
+        check = v.execute(a)
+        self.assertEqual(check["micro"]["native_gates"], ["A", "Under"])
+        a.action, a.allow_unverified = "install", True
+        with patch.object(v, "game_closed"):
+            v.execute(a)
+        a.action = "verify"
+        self.assertTrue(v.execute(a)["byte_identical"])
+        with closing(v.database(self.file)) as c:
+            saved = json.loads(v.row(c, a.name)[2])
+        self.assertEqual([g["prefab"] for g in saved["gates"]], [88, 771, 88, 777, 88])
+        self.assertTrue(saved["gates"][0]["lap1only"])
+        self.assertTrue(saved["gates"][1]["start"] and saved["gates"][1]["finish"])
+        self.assertFalse(any(b["prefab"] in (771, 777) for b in saved["barriers"]))
+
     def test_native_pole_roundtrip(self):
         a = self.a
         a.project, a.path = EX / "course.json", EX / "flight.csv"

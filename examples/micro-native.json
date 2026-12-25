@@ -1,0 +1,8 @@
+{
+  "grid": "MicroStartGrid",
+  "gates": {
+    "A": {"part":"BetaFPVCircle","fit":"opening","timing":"native"},
+    "Under": {"part":"NewBeeDroneSquare","fit":"opening","timing":"native"}
+  },
+  "flags": {"Banner":{"part":"BetaFPVFlag","scale":1}}
+}

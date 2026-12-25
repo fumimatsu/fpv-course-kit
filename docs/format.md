@@ -104,7 +104,9 @@ Open **正面図** in the offline preview or append `#timing` to its URL (e.g. `
 [例](../examples/micro-parts.json) のように別 JSON で指定し、[VelociDrone への変換](veloci.md)で使います。指定していない部品は保持します。
 
 - `grid` は `MicroStartGrid`。位置と向きは start、倍率は start.grid_scale（Micro の例は 0.40、省略時は 1）。
-- `gates` はゲート ID ごとに part と一様倍率 scale を指定します。`BetaFPVCircle` は外径約79 cm・内径約47 cm、`WhoopDecalGate` は外幅約61 cm・内幅約46 cm（いずれも等倍）。開口中心を center に合わせます。frame の枠、または plane と同じ ID の全 beams・blocks を置換するため、別の装飾にはその ID を使わないでください。
+- `gates` は [ゲート ID ごとの設定](../examples/micro-native.json) です。`part` は BetaFPVCircle、NewBeeDroneSquare、WhoopDecalGate に対応します。開口中心を center に合わせます。frame の枠、または plane と同じ ID の全 beams・blocks を置換するため、別の装飾にはその ID を使わないでください。
+- 各ゲートで `scale`（一様倍率）または `"fit": "opening"` を一つ指定します。fit はコースの opening（幅、高さ、m）をモデル中央の内寸で割り、倍率を0.01刻みに丸めます。ローカル軸の順は奥行き・幅・高さで、奥行きは1です。倍率範囲は0.01〜300。丸は幅と高さを同じにします。
+- `timing` は `plane`（省略時、外観を barriers に配置）または `native`（gates 内の元の矩形を置き換える）です。同じ ID にポール専用判定を重ねることはできません。flags と grid は fit・timing の対象外です。
 - `flags` は実体の旗 ID ごとに指定します。例は `{"flags":{"F":{"part":"BetaFPVFlag","scale":1.0}}}`。高さ約1.37 m、base に竿を立て、toward に布を向けます。
 
 ### 発進と計測の分離

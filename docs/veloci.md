@@ -96,4 +96,4 @@ python veloci.py check examples/course.json --path examples/flight.csv --native-
 python veloci.py check examples/course.json --path examples/flight.csv --micro-parts examples/micro-parts.json --name FPVKit_MicroTest
 ```
 
-[部品指定](format.md)は check・install・verify で同じものを渡します。使う部品だけ ID・名称・種類を照合します。発進台以外は barriers に配置し、既存の計時面・通過順を維持します。Web 表示と接触検査は元の近似形状を使います。標準部品のメッシュと発進位置はゲームで確認してください。例は置換の書式確認用で、元の大きな判定面を自動で縮める機能はありません。
+[部品指定](format.md)は check・install・verify で同じものを渡します。使う部品だけ ID・名称・種類を照合します。通常は外観を barriers に配置して計時面を維持します。[標準判定の例](../examples/micro-native.json) で `timing` に `native` を指定したゲートは gates に直接配置します。通過順は維持します。`check` の `micro.frames` に各ゲートの指定寸法、倍率、換算後の開口と外寸が出ます。Web 表示と接触検査は元の近似形状を使います。標準部品のメッシュと発進位置はゲームで確認してください。例は置換の書式確認用で、元の大きな判定面を自動で縮める機能はありません。
